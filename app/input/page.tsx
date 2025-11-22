@@ -2,26 +2,90 @@
 
 import { useState, useRef, useEffect } from "react";
 
+const WS_URL = process.env.NEXT_PUBLIC_WS_URL || "ws://localhost:8080";
+
 export default function Input() {
   const [isStreaming, setIsStreaming] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [isConnected, setIsConnected] = useState(false);
   const videoRef = useRef<HTMLVideoElement>(null);
   const streamRef = useRef<MediaStream | null>(null);
+  const peerConnectionRef = useRef<RTCPeerConnection | null>(null);
+  const wsRef = useRef<WebSocket | null>(null);
+
+  useEffect(() => {
+    // Connect to signaling server
+    const ws = new WebSocket(WS_URL);
+    wsRef.current = ws;
+
+    ws.onopen = () => {
+      console.log("Connected to signaling server");
+      setIsConnected(true);
+      ws.send(JSON.stringify({ type: "register", role: "input" }));
+    };
+
+    ws.onmessage = async (event) => {
+      try {
+        const data = JSON.parse(event.data);
+
+        if (data.type === "answer") {
+          await peerConnectionRef.current?.setRemoteDescription(
+            new RTCSessionDescription(data.answer)
+          );
+        } else if (data.type === "ice-candidate" && data.role === "output") {
+          if (data.candidate) {
+            await peerConnectionRef.current?.addIceCandidate(
+              new RTCIceCandidate(data.candidate)
+            );
+          }
+        }
+      } catch (err) {
+        console.error("Error handling signaling message:", err);
+      }
+    };
+
+    ws.onerror = (error) => {
+      console.error("WebSocket error:", error);
+      setError("Failed to connect to signaling server");
+    };
+
+    ws.onclose = () => {
+      console.log("Disconnected from signaling server");
+      setIsConnected(false);
+    };
+
+    return () => {
+      ws.close();
+    };
+  }, []);
 
   const toggleCamera = async () => {
     if (isStreaming) {
       // Turn off camera
       if (streamRef.current) {
-        streamRef.current.getTracks().forEach((track) => track.stop());
+        streamRef.current.getTracks().forEach((track) => {
+          track.stop();
+          track.enabled = false;
+        });
         streamRef.current = null;
       }
+      if (peerConnectionRef.current) {
+        peerConnectionRef.current.close();
+        peerConnectionRef.current = null;
+      }
       if (videoRef.current) {
+        videoRef.current.pause();
         videoRef.current.srcObject = null;
       }
       setIsStreaming(false);
       setError(null);
     } else {
       // Turn on camera
+      if (!isConnected) {
+        setError("Not connected to signaling server");
+        return;
+      }
+
       try {
         setError(null);
         const stream = await navigator.mediaDevices.getUserMedia({
@@ -34,8 +98,46 @@ export default function Input() {
         if (videoRef.current) {
           videoRef.current.srcObject = stream;
           await videoRef.current.play();
-          setIsStreaming(true);
         }
+
+        // Create peer connection
+        const pc = new RTCPeerConnection({
+          iceServers: [{ urls: "stun:stun.l.google.com:19302" }],
+        });
+        peerConnectionRef.current = pc;
+
+        // Add tracks to peer connection
+        stream.getTracks().forEach((track) => {
+          pc.addTrack(track, stream);
+        });
+
+        // Handle ICE candidates
+        pc.onicecandidate = (event) => {
+          if (event.candidate && wsRef.current?.readyState === WebSocket.OPEN) {
+            wsRef.current.send(
+              JSON.stringify({
+                type: "ice-candidate",
+                role: "input",
+                candidate: event.candidate,
+              })
+            );
+          }
+        };
+
+        // Create and send offer
+        const offer = await pc.createOffer();
+        await pc.setLocalDescription(offer);
+
+        if (wsRef.current?.readyState === WebSocket.OPEN) {
+          wsRef.current.send(
+            JSON.stringify({
+              type: "offer",
+              offer: offer,
+            })
+          );
+        }
+
+        setIsStreaming(true);
       } catch (err) {
         setError("Failed to access camera and microphone. Please check permissions.");
         console.error("Error accessing media devices:", err);
@@ -50,6 +152,12 @@ export default function Input() {
       if (streamRef.current) {
         streamRef.current.getTracks().forEach((track) => track.stop());
       }
+      if (peerConnectionRef.current) {
+        peerConnectionRef.current.close();
+      }
+      if (wsRef.current) {
+        wsRef.current.close();
+      }
     };
   }, []);
 
@@ -58,13 +166,17 @@ export default function Input() {
       <div className="max-w-4xl mx-auto">
         <h1 className="text-2xl mb-6 text-gray-800">Input</h1>
         
-        <div className="mb-4">
+        <div className="mb-4 flex gap-4 items-center">
           <button
             onClick={toggleCamera}
-            className="px-6 py-3 bg-gray-200 text-gray-800 rounded hover:bg-gray-300 transition-colors"
+            disabled={!isConnected}
+            className="px-6 py-3 bg-gray-200 text-gray-800 rounded hover:bg-gray-300 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
           >
             {isStreaming ? "Turn off Camera" : "Turn on Camera"}
           </button>
+          <span className={`text-sm ${isConnected ? 'text-green-600' : 'text-red-600'}`}>
+            {isConnected ? "Connected" : "Disconnected"}
+          </span>
         </div>
 
         {error && (
@@ -73,14 +185,20 @@ export default function Input() {
           </div>
         )}
 
-        <div className={`border border-gray-300 rounded bg-gray-100 p-4 ${!isStreaming ? 'hidden' : ''}`}>
-          <video
-            ref={videoRef}
-            autoPlay
-            playsInline
-            muted
-            className="w-full max-w-2xl rounded"
-          />
+        <div className="border border-gray-300 rounded bg-gray-100 p-4">
+          {isStreaming ? (
+            <video
+              ref={videoRef}
+              autoPlay
+              playsInline
+              muted
+              className="w-full max-w-2xl rounded"
+            />
+          ) : (
+            <div className="w-full max-w-2xl aspect-video bg-gray-200 rounded flex items-center justify-center">
+              <p className="text-gray-500">Camera off</p>
+            </div>
+          )}
         </div>
       </div>
     </div>
