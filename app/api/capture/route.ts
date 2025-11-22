@@ -26,7 +26,7 @@ export async function POST(request: NextRequest) {
     
     // Create timestamp for filename
     const timestamp = new Date().toISOString().replace(/[:.]/g, '-');
-    const filename = `capture-${timestamp}.png`;
+    const filename = `camera-${validDeviceNum}-capture-${timestamp}.png`;
     
     // Get the project root directory
     const projectRoot = process.cwd();

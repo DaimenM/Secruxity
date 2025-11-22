@@ -52,6 +52,12 @@ export default function Output() {
   const cameraAnalysisRef = useRef<Map<number, { peopleCount: number; summary: string; timestamp: string }>>(new Map());
   const [currentPeopleCount, setCurrentPeopleCount] = useState<number | null>(null);
   const [currentSummary, setCurrentSummary] = useState<string | null>(null);
+  const [analysisHistory, setAnalysisHistory] = useState<Array<{
+    cameraId: number;
+    timestamp: string;
+    summary: string;
+    peopleCount: number;
+  }>>([]);
   const videoRef = useRef<HTMLVideoElement>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const hiddenVideoElementsRef = useRef<Map<string, HTMLVideoElement>>(new Map());
@@ -467,10 +473,26 @@ export default function Output() {
 
         // Store analysis data for this specific camera
         if (typeof result.peopleCount === 'number' && typeof result.summary === 'string') {
+          const timestamp = new Date().toLocaleString();
           cameraAnalysisRef.current.set(cameraId, {
             peopleCount: result.peopleCount,
             summary: result.summary,
             timestamp: timestamp
+          });
+
+          // Add to analysis history (keep last 20 entries)
+          setAnalysisHistory(prev => {
+            const updated = [
+              {
+                cameraId: cameraId,
+                timestamp: timestamp,
+                summary: result.summary,
+                peopleCount: result.peopleCount,
+              },
+              ...prev,
+            ];
+            // Keep only last 20 entries
+            return updated.slice(0, 20);
           });
 
           // Update displayed data immediately if this is the currently viewed camera
@@ -914,6 +936,43 @@ export default function Output() {
             {currentSummary && (
               <div className="mt-2 text-sm leading-relaxed" style={{ color: 'var(--foreground)' }}>{currentSummary}</div>
             )}
+
+            <hr className="my-4 border-t border-gray-200/10" />
+
+            <h3 className="text-sm font-medium mb-3" style={{ color: 'var(--foreground)' }}>
+              Analysis History
+            </h3>
+            
+            <div className="space-y-2 max-h-64 overflow-y-auto">
+              {analysisHistory.length > 0 ? (
+                analysisHistory.map((entry, index) => (
+                  <div key={index} className="text-xs p-2 rounded glass hover:bg-opacity-100 transition-all"
+                    style={{
+                      background: 'rgba(74, 158, 255, 0.05)',
+                      borderLeft: `3px solid var(--accent)`,
+                    }}>
+                    <div className="flex justify-between items-start gap-2 mb-1">
+                      <span className="font-medium" style={{ color: 'var(--accent)' }}>
+                        Camera {entry.cameraId}
+                      </span>
+                      <span className="opacity-60" style={{ color: 'var(--foreground)' }}>
+                        {entry.peopleCount} {entry.peopleCount === 1 ? 'person' : 'people'}
+                      </span>
+                    </div>
+                    <div className="opacity-70 text-xs mb-1" style={{ color: 'var(--foreground)' }}>
+                      {entry.timestamp}
+                    </div>
+                    <div className="text-xs leading-tight" style={{ color: 'var(--foreground)' }}>
+                      {entry.summary}
+                    </div>
+                  </div>
+                ))
+              ) : (
+                <div className="text-xs opacity-50 text-center py-4" style={{ color: 'var(--foreground)' }}>
+                  No analysis history yet
+                </div>
+              )}
+            </div>
           </div>
         </div>
       </div>
