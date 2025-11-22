@@ -223,41 +223,41 @@ export default function Input() {
   }, []);
 
   return (
-    <div className="min-h-screen p-8">
+    <div className="min-h-screen p-8 relative overflow-hidden" style={{ background: 'var(--background)' }}>
       <div className="max-w-4xl mx-auto">
-        <h1 className="text-2xl mb-6 text-gray-800">Input</h1>
+        <h1 className="text-2xl mb-6 font-medium" style={{ color: 'var(--foreground)' }}>Input</h1>
 
         <div className="mb-4 flex gap-4 items-center">
           <button
             onClick={toggleCamera}
             disabled={!isConnected}
-            className="px-6 py-3 bg-gray-200 text-gray-800 rounded hover:bg-gray-300 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+            className="glass-button px-6 py-3 rounded-lg font-medium disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:transform-none disabled:hover:shadow-none"
           >
             {isStreaming ? "Turn off Camera" : "Turn on Camera"}
           </button>
-          <span className={`text-sm ${isConnected ? 'text-green-600' : 'text-red-600'}`}>
+          <span className={`text-sm font-medium px-3 py-1.5 rounded-lg glass ${isConnected ? 'text-[#10b981]' : 'text-[#ef4444]'}`}>
             {isConnected ? "Connected" : "Disconnected"}
           </span>
         </div>
 
         {error && (
-          <div className="mb-4 text-red-600 text-sm">
+          <div className="mb-4 text-[#ef4444] text-sm glass rounded-lg px-4 py-3 hover-glow">
             {error}
           </div>
         )}
 
-        <div className="border border-gray-300 rounded bg-gray-100 p-4">
+        <div className="glass-card rounded-lg p-4 hover-glow">
           {isStreaming ? (
             <video
               ref={videoRef}
               autoPlay
               playsInline
               muted
-              className="w-full max-w-2xl rounded"
+              className="w-full max-w-2xl rounded-lg"
             />
           ) : (
-            <div className="w-full max-w-2xl aspect-video bg-gray-200 rounded flex items-center justify-center">
-              <p className="text-gray-500">Camera off</p>
+            <div className="w-full max-w-2xl aspect-video rounded-lg flex items-center justify-center glass" style={{ background: 'var(--background)' }}>
+              <p style={{ color: 'var(--foreground)', opacity: 0.6 }}>Camera off</p>
             </div>
           )}
         </div>

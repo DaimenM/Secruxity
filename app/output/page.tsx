@@ -159,12 +159,12 @@ export default function Output() {
   };
 
   return (
-    <div className="min-h-screen p-8">
+    <div className="min-h-screen p-8 relative overflow-hidden" style={{ background: 'var(--background)' }}>
       <div className="max-w-4xl mx-auto">
-        <h1 className="text-2xl mb-6 text-gray-800">Output</h1>
+        <h1 className="text-2xl mb-6 font-medium" style={{ color: 'var(--foreground)' }}>Output</h1>
         
         <div className="mb-4">
-          <span className={`text-sm ${isConnected ? 'text-green-600' : 'text-red-600'}`}>
+          <span className={`text-sm font-medium px-3 py-1.5 rounded-lg glass ${isConnected ? 'text-[#10b981]' : 'text-[#ef4444]'}`}>
             {isConnected 
               ? (hasStream ? "Connected - Stream active" : "Connected - Waiting for stream...")
               : "Disconnected"}
@@ -172,25 +172,25 @@ export default function Output() {
         </div>
 
         {error && (
-          <div className="mb-4 text-red-600 text-sm">
+          <div className="mb-4 text-[#ef4444] text-sm glass rounded-lg px-4 py-3 hover-glow">
             {error}
           </div>
         )}
 
-        <div className="border border-gray-300 rounded bg-gray-100 p-4 relative">
+        <div className="glass-card rounded-lg p-4 relative hover-glow">
           <video
             ref={videoRef}
             autoPlay
             playsInline
             muted
-            className="w-full max-w-2xl rounded"
+            className="w-full max-w-2xl rounded-lg"
             onClick={handlePlay}
           />
           {needsUserInteraction && (
-            <div className="absolute inset-0 flex items-center justify-center bg-gray-900 bg-opacity-50 rounded">
+            <div className="absolute inset-0 flex items-center justify-center glass rounded-lg">
               <button
                 onClick={handlePlay}
-                className="px-6 py-3 bg-gray-200 text-gray-800 rounded hover:bg-gray-300 transition-colors"
+                className="glass-button px-6 py-3 rounded-lg font-medium"
               >
                 Click to Play
               </button>
