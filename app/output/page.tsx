@@ -815,6 +815,13 @@ export default function Output() {
       <div className="w-full flex justify-center">
         <div className="w-full max-w-[1400px] mx-auto">
 
+        <div className="flex items-center justify-between mb-4">
+          <div />
+          <Link href="/">
+            <button className="glass-button px-3 py-2 rounded-lg text-sm">Back</button>
+          </Link>
+        </div>
+
         <div className="flex gap-4 items-start justify-center">
           <div
             className="glass-card rounded-lg p-3 relative hover-glow"
