@@ -47,3 +47,4 @@ next-env.d.ts
 # captured images
 /captures
 /gemini-captures
+/device*_captures
