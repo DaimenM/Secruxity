@@ -144,89 +144,95 @@ export default function Output() {
           if (!inputId) return;
 
           // Create or get peer connection for this input
+          // If one already exists (e.g., from a previous connection attempt), close it first
           let pc = peerConnectionsRef.current.get(inputId);
-          if (!pc) {
-            pc = new RTCPeerConnection({
-              iceServers: [{ urls: "stun:stun.l.google.com:19302" }],
-            });
-            peerConnectionsRef.current.set(inputId, pc);
-
-            // Handle incoming stream
-            pc.ontrack = (event) => {
-              if (event.streams[0]) {
-                const stream = event.streams[0];
-                inputStreamsRef.current.set(inputId, stream);
-
-                // Assign camera ID (1, 2, 3, etc.) based on order
-                if (!inputToCameraIdRef.current.has(inputId)) {
-                  const cameraId = inputToCameraIdRef.current.size + 1;
-                  inputToCameraIdRef.current.set(inputId, cameraId);
-                }
-
-                // Create hidden video element for this stream (for capturing)
-                if (!hiddenVideoElementsRef.current.has(inputId)) {
-                  const hiddenVideo = document.createElement('video');
-                  hiddenVideo.srcObject = stream;
-                  hiddenVideo.autoplay = true;
-                  hiddenVideo.playsInline = true;
-                  hiddenVideo.muted = true;
-                  hiddenVideo.style.display = 'none';
-                  hiddenVideo.style.width = '1px';
-                  hiddenVideo.style.height = '1px';
-                  hiddenVideo.style.position = 'absolute';
-                  hiddenVideo.style.opacity = '0';
-                  hiddenVideo.style.pointerEvents = 'none';
-                  document.body.appendChild(hiddenVideo);
-                  hiddenVideoElementsRef.current.set(inputId, hiddenVideo);
-
-                  // Wait for video to be ready
-                  hiddenVideo.onloadedmetadata = () => {
-                    hiddenVideo.play().catch(console.error);
-                  };
-                }
-
-                // Update inputs state
-                setInputs(prev => {
-                  const updated = prev.map(inp =>
-                    inp.id === inputId ? { ...inp, stream } : inp
-                  );
-                  // If input doesn't exist, add it
-                  if (!updated.find(inp => inp.id === inputId)) {
-                    updated.push({ id: inputId, stream, peerConnection: pc || null });
-                  }
-                  return updated;
-                });
-
-                // If this is the first input or matches current, switch to it
-                const currentInput = inputs.length > 0 ? inputs[currentInputIndex] : null;
-                if (!currentInput || inputId === currentInput.id) {
-                  if (videoRef.current) {
-                    videoRef.current.srcObject = stream;
-                    setHasStream(true);
-                    videoRef.current.play().catch((err) => {
-                      console.error("Error playing video:", err);
-                      setNeedsUserInteraction(true);
-                    });
-                    // Start capture will be handled by the effect
-                  }
-                }
-              }
-            };
-
-            // Handle ICE candidates
-            pc.onicecandidate = (event) => {
-              if (event.candidate && ws.readyState === WebSocket.OPEN) {
-                ws.send(
-                  JSON.stringify({
-                    type: "ice-candidate",
-                    role: "output",
-                    inputId: inputId,
-                    candidate: event.candidate,
-                  })
-                );
-              }
-            };
+          if (pc) {
+            console.log(`Closing existing peer connection for input ${inputId} to create new one`);
+            pc.close();
+            peerConnectionsRef.current.delete(inputId);
           }
+          
+          // Create a new peer connection
+          pc = new RTCPeerConnection({
+            iceServers: [{ urls: "stun:stun.l.google.com:19302" }],
+          });
+          peerConnectionsRef.current.set(inputId, pc);
+
+          // Handle incoming stream
+          pc.ontrack = (event) => {
+            if (event.streams[0]) {
+              const stream = event.streams[0];
+              inputStreamsRef.current.set(inputId, stream);
+
+              // Assign camera ID (1, 2, 3, etc.) based on order
+              if (!inputToCameraIdRef.current.has(inputId)) {
+                const cameraId = inputToCameraIdRef.current.size + 1;
+                inputToCameraIdRef.current.set(inputId, cameraId);
+              }
+
+              // Create hidden video element for this stream (for capturing)
+              if (!hiddenVideoElementsRef.current.has(inputId)) {
+                const hiddenVideo = document.createElement('video');
+                hiddenVideo.srcObject = stream;
+                hiddenVideo.autoplay = true;
+                hiddenVideo.playsInline = true;
+                hiddenVideo.muted = true;
+                hiddenVideo.style.display = 'none';
+                hiddenVideo.style.width = '1px';
+                hiddenVideo.style.height = '1px';
+                hiddenVideo.style.position = 'absolute';
+                hiddenVideo.style.opacity = '0';
+                hiddenVideo.style.pointerEvents = 'none';
+                document.body.appendChild(hiddenVideo);
+                hiddenVideoElementsRef.current.set(inputId, hiddenVideo);
+
+                // Wait for video to be ready
+                hiddenVideo.onloadedmetadata = () => {
+                  hiddenVideo.play().catch(console.error);
+                };
+              }
+
+              // Update inputs state
+              setInputs(prev => {
+                const updated = prev.map(inp =>
+                  inp.id === inputId ? { ...inp, stream } : inp
+                );
+                // If input doesn't exist, add it
+                if (!updated.find(inp => inp.id === inputId)) {
+                  updated.push({ id: inputId, stream, peerConnection: pc || null });
+                }
+                return updated;
+              });
+
+              // If this is the first input or matches current, switch to it
+              const currentInput = inputs.length > 0 ? inputs[currentInputIndex] : null;
+              if (!currentInput || inputId === currentInput.id) {
+                if (videoRef.current) {
+                  videoRef.current.srcObject = stream;
+                  setHasStream(true);
+                  videoRef.current.play().catch((err) => {
+                    console.error("Error playing video:", err);
+                    setNeedsUserInteraction(true);
+                  });
+                  // Start capture will be handled by the effect
+                }
+              }
+            }
+          };
+
+          // Handle ICE candidates
+          pc.onicecandidate = (event) => {
+            if (event.candidate && ws.readyState === WebSocket.OPEN) {
+              ws.send(
+                JSON.stringify({
+                  type: "ice-candidate",
+                  role: "output",
+                  inputId: inputId,
+                  candidate: event.candidate,
+                })
+              );
+            }
+          };
 
           // Set remote description and create answer
           await pc.setRemoteDescription(new RTCSessionDescription(data.offer));

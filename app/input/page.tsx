@@ -38,6 +38,7 @@ export default function Input() {
   const wsRef = useRef<WebSocket | null>(null);
   const wakeLockRef = useRef<WakeLockSentinel | null>(null);
   const isStreamingRef = useRef<boolean>(false);
+  const inputIdRef = useRef<string | null>(null);
 
   useEffect(() => {
     // Warn if on HTTPS but no explicit WebSocket URL is set
@@ -61,6 +62,7 @@ export default function Input() {
       // Generate unique input ID
       const id = `input-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
       setInputId(id);
+      inputIdRef.current = id;
       ws.send(JSON.stringify({ type: "register", role: "input", inputId: id }));
     };
 
@@ -70,17 +72,62 @@ export default function Input() {
 
         if (data.type === "registered") {
           setInputId(data.inputId);
+          inputIdRef.current = data.inputId;
         } else if (data.type === "initiate-offer") {
           // Output is requesting an offer - send one if camera is streaming
-          if (isStreaming && peerConnectionRef.current && streamRef.current && inputId && wsRef.current?.readyState === WebSocket.OPEN) {
-            const offer = await peerConnectionRef.current.createOffer();
-            await peerConnectionRef.current.setLocalDescription(offer);
+          // When output refreshes, we need to create a NEW peer connection
+          // Use refs to get the most current values (avoid stale closures)
+          const currentInputId = inputIdRef.current;
+          console.log("Received initiate-offer request", {
+            isStreaming: isStreamingRef.current,
+            hasStream: !!streamRef.current,
+            inputId: currentInputId,
+            wsReady: wsRef.current?.readyState === WebSocket.OPEN
+          });
+          
+          if (isStreamingRef.current && streamRef.current && currentInputId && wsRef.current?.readyState === WebSocket.OPEN) {
+            console.log("Creating new peer connection for reconnection...");
+            // Close existing peer connection if it exists (output refreshed, need new connection)
+            if (peerConnectionRef.current) {
+              console.log("Closing existing peer connection to create new one for reconnection");
+              peerConnectionRef.current.close();
+              peerConnectionRef.current = null;
+            }
+
+            // Create a new peer connection
+            const pc = new RTCPeerConnection({
+              iceServers: [{ urls: "stun:stun.l.google.com:19302" }],
+            });
+            peerConnectionRef.current = pc;
+
+            // Add tracks to the new peer connection
+            streamRef.current.getTracks().forEach((track) => {
+              pc.addTrack(track, streamRef.current!);
+            });
+
+            // Handle ICE candidates for the new connection
+            pc.onicecandidate = (event) => {
+              if (event.candidate && wsRef.current?.readyState === WebSocket.OPEN && currentInputId) {
+                wsRef.current.send(
+                  JSON.stringify({
+                    type: "ice-candidate",
+                    role: "input",
+                    inputId: currentInputId,
+                    candidate: event.candidate,
+                  })
+                );
+              }
+            };
+
+            // Create and send offer
+            const offer = await pc.createOffer();
+            await pc.setLocalDescription(offer);
             wsRef.current.send(JSON.stringify({
               type: "offer",
               offer: offer,
-              inputId: inputId,
+              inputId: currentInputId,
             }));
-            console.log("Sent offer in response to request");
+            console.log("Sent new offer in response to reconnection request");
           }
         } else if (data.type === "answer") {
           await peerConnectionRef.current?.setRemoteDescription(
@@ -239,12 +286,12 @@ export default function Input() {
 
         // Handle ICE candidates
         pc.onicecandidate = (event) => {
-          if (event.candidate && wsRef.current?.readyState === WebSocket.OPEN && inputId) {
+          if (event.candidate && wsRef.current?.readyState === WebSocket.OPEN && inputIdRef.current) {
             wsRef.current.send(
               JSON.stringify({
                 type: "ice-candidate",
                 role: "input",
-                inputId: inputId,
+                inputId: inputIdRef.current,
                 candidate: event.candidate,
               })
             );
@@ -255,11 +302,11 @@ export default function Input() {
         const offer = await pc.createOffer();
         await pc.setLocalDescription(offer);
 
-        if (wsRef.current?.readyState === WebSocket.OPEN && inputId) {
+        if (wsRef.current?.readyState === WebSocket.OPEN && inputIdRef.current) {
           wsRef.current.send(
             JSON.stringify({
               type: "offer",
-              inputId: inputId,
+              inputId: inputIdRef.current,
               offer: offer,
             })
           );
