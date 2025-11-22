@@ -1,0 +1,136 @@
+import { NextRequest, NextResponse } from 'next/server';
+import { writeFile, appendFile, mkdir } from 'fs/promises';
+import { join } from 'path';
+import { existsSync } from 'fs';
+
+export async function POST(request: NextRequest) {
+  try {
+    const formData = await request.formData();
+    const imageData = formData.get('image') as string;
+    
+    if (!imageData) {
+      return NextResponse.json({ error: 'No image data provided' }, { status: 400 });
+    }
+
+    // Check for Gemini API key
+    const apiKey = process.env.GEMINI_API_KEY;
+    if (!apiKey) {
+      return NextResponse.json(
+        { error: 'GEMINI_API_KEY environment variable is not set' },
+        { status: 500 }
+      );
+    }
+
+    // Extract base64 data (remove data:image/png;base64, prefix if present)
+    const base64Data = imageData.includes(',') 
+      ? imageData.split(',')[1] 
+      : imageData;
+    
+    // Create timestamp for filename
+    const timestamp = new Date();
+    const timestampStr = timestamp.toISOString().replace(/[:.]/g, '-');
+    const filename = `capture-${timestampStr}.png`;
+    
+    // Get the project root directory
+    const projectRoot = process.cwd();
+    const geminiCapturesDir = join(projectRoot, 'gemini-captures');
+    
+    // Ensure gemini-captures directory exists
+    if (!existsSync(geminiCapturesDir)) {
+      await mkdir(geminiCapturesDir, { recursive: true });
+    }
+    
+    const filePath = join(geminiCapturesDir, filename);
+    
+    // Convert base64 to buffer and save image
+    const buffer = Buffer.from(base64Data, 'base64');
+    await writeFile(filePath, buffer);
+    console.log(`✅ Image saved to: ${filePath}`);
+
+    // Call Gemini API using REST API (more reliable)
+    console.log('🤖 Calling Gemini API to analyze image...');
+    const geminiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${apiKey}`;
+    
+    const prompt = 'Analyze this image and provide a detailed summary. Describe the main subject, key objects, people, activities, setting, and any notable details. Be comprehensive but concise.';
+    
+    const response = await fetch(geminiUrl, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        contents: [
+          {
+            parts: [
+              {
+                text: prompt,
+              },
+              {
+                inline_data: {
+                  mime_type: 'image/png',
+                  data: base64Data,
+                },
+              },
+            ],
+          },
+        ],
+      }),
+    });
+
+    if (!response.ok) {
+      const errorText = await response.text();
+      console.error('❌ Gemini API error:', response.status, errorText);
+      throw new Error(`Gemini API error: ${response.status} - ${errorText}`);
+    }
+
+    const data = await response.json();
+    const summary = data.candidates?.[0]?.content?.parts?.[0]?.text?.trim() || 'No summary generated';
+    console.log(`✅ Gemini analysis complete. Summary length: ${summary.length} characters`);
+
+    // Format timestamp for summary
+    const summaryTimestamp = timestamp.toISOString();
+    const summaryLine = `${summaryTimestamp} - ${summary}\n\n`;
+
+    // Append to gemini-summary.txt in the root directory
+    const summaryPath = join(projectRoot, 'gemini-summary.txt');
+    console.log(`📝 Writing summary to: ${summaryPath}`);
+    console.log(`📝 Project root: ${projectRoot}`);
+    
+    // Create file if it doesn't exist, or append if it does
+    try {
+      await appendFile(summaryPath, summaryLine, 'utf-8');
+      console.log(`✅ Summary written successfully to ${summaryPath}`);
+      
+      // Verify file was written
+      const fs = require('fs');
+      if (fs.existsSync(summaryPath)) {
+        const stats = fs.statSync(summaryPath);
+        console.log(`✅ Verified: File exists with size ${stats.size} bytes`);
+      } else {
+        console.error(`❌ ERROR: File was not created at ${summaryPath}`);
+      }
+    } catch (writeError) {
+      console.error(`❌ Error writing summary file:`, writeError);
+      throw writeError;
+    }
+
+    return NextResponse.json({ 
+      success: true, 
+      filename,
+      path: filePath,
+      summary,
+      timestamp: summaryTimestamp
+    });
+  } catch (error) {
+    console.error('❌ Error processing with Gemini:', error);
+    if (error instanceof Error) {
+      console.error('Error message:', error.message);
+      console.error('Error stack:', error.stack);
+    }
+    return NextResponse.json(
+      { error: 'Failed to process image with Gemini', details: error instanceof Error ? error.message : 'Unknown error' },
+      { status: 500 }
+    );
+  }
+}
+
