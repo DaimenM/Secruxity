@@ -55,6 +55,7 @@ export default function Output() {
   const [currentPeopleCount, setCurrentPeopleCount] = useState<number | null>(null);
   const [currentSummary, setCurrentSummary] = useState<string | null>(null);
   const [lastUpdateSeconds, setLastUpdateSeconds] = useState<number | null>(null);
+  const [showHistory, setShowHistory] = useState<boolean>(false);
   const [analysisHistory, setAnalysisHistory] = useState<Array<{
     cameraId: number;
     timestamp: string;
@@ -1054,37 +1055,48 @@ export default function Output() {
 
             <hr className="my-4 border-t border-gray-200/10" />
 
-            <h3 className="text-sm font-medium mb-3" style={{ color: 'var(--foreground)' }}>
-              Analysis History
-            </h3>
+            <div>
+              <button
+                onClick={() => setShowHistory(!showHistory)}
+                className="w-full flex items-center justify-between text-sm font-medium mb-3 glass-button px-3 py-2 rounded-lg"
+                style={{ color: 'var(--foreground)' }}
+              >
+                <span>Analysis History</span>
+                <span style={{ transform: showHistory ? 'rotate(180deg)' : 'rotate(0deg)', transition: 'transform 0.2s' }}>
+                  ▼
+                </span>
+              </button>
 
-            <div className="space-y-2 max-h-64 overflow-y-auto">
-              {analysisHistory.length > 0 ? (
-                analysisHistory.map((entry, index) => (
-                  <div key={index} className="text-xs p-2 rounded glass hover:bg-opacity-100 transition-all"
-                    style={{
-                      background: 'rgba(74, 158, 255, 0.05)',
-                      borderLeft: `3px solid var(--accent)`,
-                    }}>
-                    <div className="flex justify-between items-start gap-2 mb-1">
-                      <span className="font-medium" style={{ color: 'var(--accent)' }}>
-                        Camera {entry.cameraId}
-                      </span>
-                      <span className="opacity-60" style={{ color: 'var(--foreground)' }}>
-                        {entry.peopleCount} {entry.peopleCount === 1 ? 'person' : 'people'}
-                      </span>
+              {showHistory && (
+                <div className="space-y-2 max-h-64 overflow-y-auto">
+                  {analysisHistory.length > 0 ? (
+                    analysisHistory.map((entry, index) => (
+                      <div key={index} className="text-xs p-2 rounded glass hover:bg-opacity-100 transition-all"
+                        style={{
+                          background: 'rgba(74, 158, 255, 0.05)',
+                          borderLeft: `3px solid var(--accent)`,
+                        }}>
+                        <div className="flex justify-between items-start gap-2 mb-1">
+                          <span className="font-medium" style={{ color: 'var(--accent)' }}>
+                            Camera {entry.cameraId}
+                          </span>
+                          <span className="opacity-60" style={{ color: 'var(--foreground)' }}>
+                            {entry.peopleCount} {entry.peopleCount === 1 ? 'person' : 'people'}
+                          </span>
+                        </div>
+                        <div className="opacity-70 text-xs mb-1" style={{ color: 'var(--foreground)' }}>
+                          {entry.timestamp}
+                        </div>
+                        <div className="text-xs leading-tight" style={{ color: 'var(--foreground)' }}>
+                          {entry.summary}
+                        </div>
+                      </div>
+                    ))
+                  ) : (
+                    <div className="text-xs opacity-50 text-center py-4" style={{ color: 'var(--foreground)' }}>
+                      No analysis history yet
                     </div>
-                    <div className="opacity-70 text-xs mb-1" style={{ color: 'var(--foreground)' }}>
-                      {entry.timestamp}
-                    </div>
-                    <div className="text-xs leading-tight" style={{ color: 'var(--foreground)' }}>
-                      {entry.summary}
-                    </div>
-                  </div>
-                ))
-              ) : (
-                <div className="text-xs opacity-50 text-center py-4" style={{ color: 'var(--foreground)' }}>
-                  No analysis history yet
+                  )}
                 </div>
               )}
             </div>

@@ -126,70 +126,76 @@ export default function ViewAll() {
   }, [inputs]);
 
   return (
-    <div className="min-h-screen p-6 lg:p-10" style={{ background: 'var(--background)' }}>
-      <div className="max-w-[1400px] mx-auto">
-        <div className="flex items-center justify-between mb-6">
-          <div>
-            <h1 className="text-3xl font-semibold" style={{ color: 'var(--foreground)' }}>All Cameras</h1>
-            <div className="text-sm opacity-70 mt-1" style={{ color: 'var(--foreground)' }}>{inputs.length} camera{inputs.length === 1 ? '' : 's'} connected</div>
-          </div>
+    <div className="h-screen flex flex-col overflow-hidden" style={{ background: 'var(--background)' }}>
+      <div className="flex-shrink-0 p-4 lg:p-6">
+        <div className="max-w-[1400px] mx-auto">
+          <div className="flex items-center justify-between">
+            <div>
+              <h1 className="text-2xl lg:text-3xl font-semibold" style={{ color: 'var(--foreground)' }}>All Cameras</h1>
+              <div className="text-xs lg:text-sm opacity-70 mt-1" style={{ color: 'var(--foreground)' }}>{inputs.length} camera{inputs.length === 1 ? '' : 's'} connected</div>
+            </div>
 
-          <div className="flex items-center gap-3">
-            <Link href="/output">
-              <button className="glass-button px-3 py-2 rounded-lg">Back</button>
-            </Link>
-            <button
-              className="glass-button px-3 py-2 rounded-lg"
-              onClick={() => {
-                // simple zoom: open current page in new tab for larger view
-                window.open(window.location.href, '_blank');
-              }}
-            >
-              Open in New Window
-            </button>
+            <div className="flex items-center gap-2 lg:gap-3">
+              <Link href="/output">
+                <button className="glass-button px-3 py-2 rounded-lg text-sm">Back</button>
+              </Link>
+              <button
+                className="glass-button px-3 py-2 rounded-lg text-sm"
+                onClick={() => {
+                  // simple zoom: open current page in new tab for larger view
+                  window.open(window.location.href, '_blank');
+                }}
+              >
+                Open in New Window
+              </button>
+            </div>
           </div>
         </div>
+      </div>
 
-        <div className="grid gap-4" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(360px, 1fr))' }}>
-          {inputs.length === 0 && (
-            <div className="col-span-full text-center opacity-60 text-sm py-12 rounded glass" style={{ color: 'var(--foreground)' }}>No cameras connected</div>
-          )}
+      <div className="flex-1 overflow-hidden p-4 lg:p-6 pt-0 lg:pt-0">
+        <div className="max-w-[1400px] mx-auto h-full">
+          <div className="grid gap-2 lg:gap-3 h-full" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gridAutoRows: 'min-content' }}>
+            {inputs.length === 0 && (
+              <div className="col-span-full text-center opacity-60 text-sm py-12 rounded glass" style={{ color: 'var(--foreground)' }}>No cameras connected</div>
+            )}
 
-          {inputs.map(inp => (
-            <div key={inp.id} className="rounded-lg overflow-hidden glass-card relative" style={{ minHeight: 240 }}>
-              <div className="absolute left-3 top-3 z-20 px-2 py-1 rounded bg-black/40 text-xs font-mono" style={{ color: 'white' }}>{inp.id}</div>
-              <div className="absolute right-3 top-3 z-20 flex gap-2">
-                <button
-                  title="Open camera in new tab"
-                  className="px-2 py-1 rounded bg-black/30 text-xs"
-                  onClick={() => {
-                    // open a focused view for this camera id (could be extended later)
-                    const url = `/output/view-all?focus=${encodeURIComponent(inp.id)}`;
-                    window.open(url, '_blank');
-                  }}
-                >
-                  🔍
-                </button>
-              </div>
+            {inputs.map(inp => (
+              <div key={inp.id} className="rounded-lg overflow-hidden glass-card relative flex flex-col" style={{ maxHeight: '100%' }}>
+                <div className="absolute left-2 top-2 z-20 px-1.5 py-0.5 rounded bg-black/40 text-[10px] font-mono" style={{ color: 'white' }}>{inp.id}</div>
+                <div className="absolute right-2 top-2 z-20 flex gap-1">
+                  <button
+                    title="Open camera in new tab"
+                    className="px-1.5 py-0.5 rounded bg-black/30 text-[10px]"
+                    onClick={() => {
+                      // open a focused view for this camera id (could be extended later)
+                      const url = `/output/view-all?focus=${encodeURIComponent(inp.id)}`;
+                      window.open(url, '_blank');
+                    }}
+                  >
+                    🔍
+                  </button>
+                </div>
 
-              <div style={{ aspectRatio: '16/9', background: 'black' }}>
-                <video
-                  ref={(el) => { if (el) videoRefs.current.set(inp.id, el); else videoRefs.current.delete(inp.id); }}
-                  autoPlay
-                  playsInline
-                  muted
-                  className="w-full h-full object-cover"
-                />
-              </div>
+                <div style={{ aspectRatio: '16/9', background: 'black', flexShrink: 0, minHeight: 0 }}>
+                  <video
+                    ref={(el) => { if (el) videoRefs.current.set(inp.id, el); else videoRefs.current.delete(inp.id); }}
+                    autoPlay
+                    playsInline
+                    muted
+                    className="w-full h-full object-cover"
+                  />
+                </div>
 
-              <div className="p-3">
-                <div className="flex items-center justify-between">
-                  <div className="text-sm font-medium" style={{ color: 'var(--foreground)' }}>Camera</div>
-                  <div className="text-xs opacity-70" style={{ color: 'var(--foreground)' }}>Live</div>
+                <div className="p-1.5 lg:p-2 flex-shrink-0">
+                  <div className="flex items-center justify-between">
+                    <div className="text-[10px] lg:text-xs font-medium" style={{ color: 'var(--foreground)' }}>Camera</div>
+                    <div className="text-[10px] opacity-70" style={{ color: 'var(--foreground)' }}>Live</div>
+                  </div>
                 </div>
               </div>
-            </div>
-          ))}
+            ))}
+          </div>
         </div>
       </div>
     </div>
