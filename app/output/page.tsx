@@ -1038,38 +1038,50 @@ export default function Output() {
             <hr className="my-4 border-t border-gray-200/10" />
 
             <h3 className="text-sm font-medium mb-3" style={{ color: 'var(--foreground)' }}>
-              Analysis History
+              Analysis History {inputs.length > 0 && currentInputIndex < inputs.length ? `(Camera ${currentInputIndex + 1})` : ''}
             </h3>
             
             <div className="space-y-2 max-h-64 overflow-y-auto">
-              {analysisHistory.length > 0 ? (
-                analysisHistory.map((entry, index) => (
-                  <div key={index} className="text-xs p-2 rounded glass hover:bg-opacity-100 transition-all"
-                    style={{
-                      background: 'rgba(74, 158, 255, 0.05)',
-                      borderLeft: `3px solid var(--accent)`,
-                    }}>
-                    <div className="flex justify-between items-start gap-2 mb-1">
-                      <span className="font-medium" style={{ color: 'var(--accent)' }}>
-                        Camera {entry.cameraId}
-                      </span>
-                      <span className="opacity-60" style={{ color: 'var(--foreground)' }}>
-                        {entry.peopleCount} {entry.peopleCount === 1 ? 'person' : 'people'}
-                      </span>
+              {(() => {
+                // Get current camera ID
+                const currentInput = inputs.length > 0 && currentInputIndex < inputs.length 
+                  ? inputs[currentInputIndex] 
+                  : null;
+                const currentCameraId = currentInput 
+                  ? inputToCameraIdRef.current.get(currentInput.id) 
+                  : null;
+
+                // Filter history to only show current camera
+                const filteredHistory = currentCameraId
+                  ? analysisHistory.filter(entry => entry.cameraId === currentCameraId)
+                  : [];
+
+                return filteredHistory.length > 0 ? (
+                  filteredHistory.map((entry, index) => (
+                    <div key={index} className="text-xs p-2 rounded glass hover:bg-opacity-100 transition-all"
+                      style={{
+                        background: 'rgba(74, 158, 255, 0.05)',
+                        borderLeft: `3px solid var(--accent)`,
+                      }}>
+                      <div className="flex justify-between items-start gap-2 mb-1">
+                        <span className="opacity-60 text-xs" style={{ color: 'var(--foreground)' }}>
+                          {entry.peopleCount} {entry.peopleCount === 1 ? 'person' : 'people'}
+                        </span>
+                      </div>
+                      <div className="opacity-70 text-xs mb-1" style={{ color: 'var(--foreground)' }}>
+                        {entry.timestamp}
+                      </div>
+                      <div className="text-xs leading-tight" style={{ color: 'var(--foreground)' }}>
+                        {entry.summary}
+                      </div>
                     </div>
-                    <div className="opacity-70 text-xs mb-1" style={{ color: 'var(--foreground)' }}>
-                      {entry.timestamp}
-                    </div>
-                    <div className="text-xs leading-tight" style={{ color: 'var(--foreground)' }}>
-                      {entry.summary}
-                    </div>
+                  ))
+                ) : (
+                  <div className="text-xs opacity-50 text-center py-4" style={{ color: 'var(--foreground)' }}>
+                    {currentCameraId ? 'No analysis history for this camera yet' : 'No camera selected'}
                   </div>
-                ))
-              ) : (
-                <div className="text-xs opacity-50 text-center py-4" style={{ color: 'var(--foreground)' }}>
-                  No analysis history yet
-                </div>
-              )}
+                );
+              })()}
             </div>
           </div>
         </div>
