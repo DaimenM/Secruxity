@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useRef, useEffect, useCallback } from "react";
+import Link from 'next/link';
 
 // Get WebSocket URL from environment or auto-detect
 function getWebSocketURL(): string {
@@ -54,6 +55,7 @@ export default function Output() {
   const [currentPeopleCount, setCurrentPeopleCount] = useState<number | null>(null);
   const [currentSummary, setCurrentSummary] = useState<string | null>(null);
   const [lastUpdateSeconds, setLastUpdateSeconds] = useState<number | null>(null);
+  const [showHistory, setShowHistory] = useState<boolean>(false);
   const [analysisHistory, setAnalysisHistory] = useState<Array<{
     cameraId: number;
     timestamp: string;
@@ -127,9 +129,9 @@ export default function Output() {
             const inputId = input.id;
             if (!peerConnectionsRef.current.has(inputId) && ws.readyState === WebSocket.OPEN) {
               console.log(`Requesting offer from input: ${inputId}`);
-              ws.send(JSON.stringify({ 
-                type: "request-offer", 
-                inputId: inputId 
+              ws.send(JSON.stringify({
+                type: "request-offer",
+                inputId: inputId
               }));
             }
           });
@@ -143,89 +145,95 @@ export default function Output() {
           if (!inputId) return;
 
           // Create or get peer connection for this input
+          // If one already exists (e.g., from a previous connection attempt), close it first
           let pc = peerConnectionsRef.current.get(inputId);
-          if (!pc) {
-            pc = new RTCPeerConnection({
-              iceServers: [{ urls: "stun:stun.l.google.com:19302" }],
-            });
-            peerConnectionsRef.current.set(inputId, pc);
-
-            // Handle incoming stream
-            pc.ontrack = (event) => {
-              if (event.streams[0]) {
-                const stream = event.streams[0];
-                inputStreamsRef.current.set(inputId, stream);
-
-                // Assign camera ID (1, 2, 3, etc.) based on order
-                if (!inputToCameraIdRef.current.has(inputId)) {
-                  const cameraId = inputToCameraIdRef.current.size + 1;
-                  inputToCameraIdRef.current.set(inputId, cameraId);
-                }
-
-                // Create hidden video element for this stream (for capturing)
-                if (!hiddenVideoElementsRef.current.has(inputId)) {
-                  const hiddenVideo = document.createElement('video');
-                  hiddenVideo.srcObject = stream;
-                  hiddenVideo.autoplay = true;
-                  hiddenVideo.playsInline = true;
-                  hiddenVideo.muted = true;
-                  hiddenVideo.style.display = 'none';
-                  hiddenVideo.style.width = '1px';
-                  hiddenVideo.style.height = '1px';
-                  hiddenVideo.style.position = 'absolute';
-                  hiddenVideo.style.opacity = '0';
-                  hiddenVideo.style.pointerEvents = 'none';
-                  document.body.appendChild(hiddenVideo);
-                  hiddenVideoElementsRef.current.set(inputId, hiddenVideo);
-
-                  // Wait for video to be ready
-                  hiddenVideo.onloadedmetadata = () => {
-                    hiddenVideo.play().catch(console.error);
-                  };
-                }
-
-                // Update inputs state
-                setInputs(prev => {
-                  const updated = prev.map(inp =>
-                    inp.id === inputId ? { ...inp, stream } : inp
-                  );
-                  // If input doesn't exist, add it
-                  if (!updated.find(inp => inp.id === inputId)) {
-                    updated.push({ id: inputId, stream, peerConnection: pc || null });
-                  }
-                  return updated;
-                });
-
-                // If this is the first input or matches current, switch to it
-                const currentInput = inputs.length > 0 ? inputs[currentInputIndex] : null;
-                if (!currentInput || inputId === currentInput.id) {
-                  if (videoRef.current) {
-                    videoRef.current.srcObject = stream;
-                    setHasStream(true);
-                    videoRef.current.play().catch((err) => {
-                      console.error("Error playing video:", err);
-                      setNeedsUserInteraction(true);
-                    });
-                    // Start capture will be handled by the effect
-                  }
-                }
-              }
-            };
-
-            // Handle ICE candidates
-            pc.onicecandidate = (event) => {
-              if (event.candidate && ws.readyState === WebSocket.OPEN) {
-                ws.send(
-                  JSON.stringify({
-                    type: "ice-candidate",
-                    role: "output",
-                    inputId: inputId,
-                    candidate: event.candidate,
-                  })
-                );
-              }
-            };
+          if (pc) {
+            console.log(`Closing existing peer connection for input ${inputId} to create new one`);
+            pc.close();
+            peerConnectionsRef.current.delete(inputId);
           }
+          
+          // Create a new peer connection
+          pc = new RTCPeerConnection({
+            iceServers: [{ urls: "stun:stun.l.google.com:19302" }],
+          });
+          peerConnectionsRef.current.set(inputId, pc);
+
+          // Handle incoming stream
+          pc.ontrack = (event) => {
+            if (event.streams[0]) {
+              const stream = event.streams[0];
+              inputStreamsRef.current.set(inputId, stream);
+
+              // Assign camera ID (1, 2, 3, etc.) based on order
+              if (!inputToCameraIdRef.current.has(inputId)) {
+                const cameraId = inputToCameraIdRef.current.size + 1;
+                inputToCameraIdRef.current.set(inputId, cameraId);
+              }
+
+              // Create hidden video element for this stream (for capturing)
+              if (!hiddenVideoElementsRef.current.has(inputId)) {
+                const hiddenVideo = document.createElement('video');
+                hiddenVideo.srcObject = stream;
+                hiddenVideo.autoplay = true;
+                hiddenVideo.playsInline = true;
+                hiddenVideo.muted = true;
+                hiddenVideo.style.display = 'none';
+                hiddenVideo.style.width = '1px';
+                hiddenVideo.style.height = '1px';
+                hiddenVideo.style.position = 'absolute';
+                hiddenVideo.style.opacity = '0';
+                hiddenVideo.style.pointerEvents = 'none';
+                document.body.appendChild(hiddenVideo);
+                hiddenVideoElementsRef.current.set(inputId, hiddenVideo);
+
+                // Wait for video to be ready
+                hiddenVideo.onloadedmetadata = () => {
+                  hiddenVideo.play().catch(console.error);
+                };
+              }
+
+              // Update inputs state
+              setInputs(prev => {
+                const updated = prev.map(inp =>
+                  inp.id === inputId ? { ...inp, stream } : inp
+                );
+                // If input doesn't exist, add it
+                if (!updated.find(inp => inp.id === inputId)) {
+                  updated.push({ id: inputId, stream, peerConnection: pc || null });
+                }
+                return updated;
+              });
+
+              // If this is the first input or matches current, switch to it
+              const currentInput = inputs.length > 0 ? inputs[currentInputIndex] : null;
+              if (!currentInput || inputId === currentInput.id) {
+                if (videoRef.current) {
+                  videoRef.current.srcObject = stream;
+                  setHasStream(true);
+                  videoRef.current.play().catch((err) => {
+                    console.error("Error playing video:", err);
+                    setNeedsUserInteraction(true);
+                  });
+                  // Start capture will be handled by the effect
+                }
+              }
+            }
+          };
+
+          // Handle ICE candidates
+          pc.onicecandidate = (event) => {
+            if (event.candidate && ws.readyState === WebSocket.OPEN) {
+              ws.send(
+                JSON.stringify({
+                  type: "ice-candidate",
+                  role: "output",
+                  inputId: inputId,
+                  candidate: event.candidate,
+                })
+              );
+            }
+          };
 
           // Set remote description and create answer
           await pc.setRemoteDescription(new RTCSessionDescription(data.offer));
@@ -408,7 +416,7 @@ export default function Output() {
   const captureAndAnalyzeWithGeminiFromStream = useCallback(async (stream: MediaStream, cameraId: number, inputId: string) => {
     // Use hidden video element for this stream
     let video = hiddenVideoElementsRef.current.get(inputId);
-    
+
     if (!video) {
       // Create hidden video element if it doesn't exist
       video = document.createElement('video');
@@ -424,7 +432,7 @@ export default function Output() {
       video.style.pointerEvents = 'none';
       document.body.appendChild(video);
       hiddenVideoElementsRef.current.set(inputId, video);
-      
+
       // Wait for video to be ready
       await new Promise<void>((resolve) => {
         video!.onloadedmetadata = () => {
@@ -534,14 +542,14 @@ export default function Output() {
   const captureAndAnalyzeWithGemini = useCallback(async () => {
     // Capture from all active input streams
     const activeStreams = Array.from(inputStreamsRef.current.entries());
-    
+
     if (activeStreams.length === 0) {
       console.log("No active streams for Gemini capture");
       return;
     }
 
     console.log(`📸 Capturing from ${activeStreams.length} device(s) for Gemini analysis...`);
-    
+
     // Capture from each device
     for (const [inputId, stream] of activeStreams) {
       const cameraId = inputToCameraIdRef.current.get(inputId) || 1;
@@ -812,22 +820,37 @@ export default function Output() {
   return (
     <div className="min-h-screen p-8 relative overflow-hidden" style={{ background: 'var(--background)' }}>
       <div className="w-full flex justify-center">
-        <div className="w-full max-w-[1200px] mx-auto">
+        <div className="w-full max-w-[1400px] mx-auto">
 
-        <div className="flex gap-6 items-start justify-center">
+        <div className="flex items-center justify-between mb-4">
+          <div />
+          <Link href="/">
+            <button className="glass-button px-3 py-2 rounded-lg text-sm">Back</button>
+          </Link>
+        </div>
+
+        <div className="flex gap-4 items-start justify-center">
           <div
-            className="glass-card rounded-lg p-4 relative hover-glow"
+            className="glass-card rounded-lg p-3 relative hover-glow"
             style={{
-              width: '800px',
-              flexShrink: 0,
+              // Allow video card to grow and take most of the available width
+              flexGrow: 1,
+              minWidth: 0,
+              maxWidth: 'calc(100% - 340px)',
               // Make the video card fill the viewport height so user doesn't have to scroll
-              height: 'calc(100vh - 128px)',
+              height: 'calc(100vh - 112px)',
               display: 'flex',
               flexDirection: 'column',
               justifyContent: 'center',
               overflow: 'hidden',
             }}
           >
+            {/* View All button overlaid at top-center of the video card */}
+            <div className="absolute left-1/2 top-4 -translate-x-1/2 z-20">
+              <Link href="/output/view-all">
+                <button className="glass-button px-3 py-2 rounded-lg font-medium text-sm">View All Cameras</button>
+              </Link>
+            </div>
             {inputs.length > 1 && (
               <div className="absolute left-4 top-1/2 -translate-y-1/2 z-10">
                 <button
@@ -848,7 +871,7 @@ export default function Output() {
               autoPlay
               playsInline
               muted
-              className="w-full h-full rounded-lg object-contain transition-all duration-300"
+              className="w-full h-full rounded-lg object-cover transition-all duration-300"
               onClick={handlePlay}
               style={{
                 display: 'block',
@@ -931,16 +954,18 @@ export default function Output() {
 
           {/* Right-side info card: status, controls, counts, and analysis */}
           <div
-            className="glass-card rounded-lg p-6 hover-glow"
+            className="glass-card rounded-lg p-4 hover-glow"
             style={{
-              width: '360px',
+              width: '320px',
               flexShrink: 0,
               // Match the video card height and allow scrolling for overflow
-              height: 'calc(100vh - 128px)',
+              height: 'calc(100vh - 112px)',
               overflowY: 'auto',
             }}
           >
-            <h1 className="text-2xl font-medium mb-4" style={{ color: 'var(--foreground)' }}>Output</h1>
+            <div className="mb-4">
+              <h1 className="text-2xl font-medium" style={{ color: 'var(--foreground)' }}>Output</h1>
+            </div>
 
             <div className="mb-4">
               <span className={`text-sm font-medium px-3 py-1.5 rounded-lg glass ${isConnected ? 'text-[#10b981]' : 'text-[#ef4444]'}`}>
@@ -1037,51 +1062,52 @@ export default function Output() {
 
             <hr className="my-4 border-t border-gray-200/10" />
 
-            <h3 className="text-sm font-medium mb-3" style={{ color: 'var(--foreground)' }}>
+            <div>
+              <button
+                onClick={() => setShowHistory(!showHistory)}
+                className="w-full flex items-center justify-between text-sm font-medium mb-3 glass-button px-3 py-2 rounded-lg"
+                style={{ color: 'var(--foreground)' }}
+              >
+                <h3 className="text-sm font-medium mb-3" style={{ color: 'var(--foreground)' }}>
               Analysis History {inputs.length > 0 && currentInputIndex < inputs.length ? `(Camera ${currentInputIndex + 1})` : ''}
             </h3>
-            
-            <div className="space-y-2 max-h-64 overflow-y-auto">
-              {(() => {
-                // Get current camera ID
-                const currentInput = inputs.length > 0 && currentInputIndex < inputs.length 
-                  ? inputs[currentInputIndex] 
-                  : null;
-                const currentCameraId = currentInput 
-                  ? inputToCameraIdRef.current.get(currentInput.id) 
-                  : null;
+                <span style={{ transform: showHistory ? 'rotate(180deg)' : 'rotate(0deg)', transition: 'transform 0.2s' }}>
+                  ▼
+                </span>
+              </button>
 
-                // Filter history to only show current camera
-                const filteredHistory = currentCameraId
-                  ? analysisHistory.filter(entry => entry.cameraId === currentCameraId)
-                  : [];
-
-                return filteredHistory.length > 0 ? (
-                  filteredHistory.map((entry, index) => (
-                    <div key={index} className="text-xs p-2 rounded glass hover:bg-opacity-100 transition-all"
-                      style={{
-                        background: 'rgba(74, 158, 255, 0.05)',
-                        borderLeft: `3px solid var(--accent)`,
-                      }}>
-                      <div className="flex justify-between items-start gap-2 mb-1">
-                        <span className="opacity-60 text-xs" style={{ color: 'var(--foreground)' }}>
-                          {entry.peopleCount} {entry.peopleCount === 1 ? 'person' : 'people'}
-                        </span>
+              {showHistory && (
+                <div className="space-y-2 max-h-64 overflow-y-auto">
+                  {analysisHistory.length > 0 ? (
+                    analysisHistory.map((entry, index) => (
+                      <div key={index} className="text-xs p-2 rounded glass hover:bg-opacity-100 transition-all"
+                        style={{
+                          background: 'rgba(74, 158, 255, 0.05)',
+                          borderLeft: `3px solid var(--accent)`,
+                        }}>
+                        <div className="flex justify-between items-start gap-2 mb-1">
+                          <span className="font-medium" style={{ color: 'var(--accent)' }}>
+                            Camera {entry.cameraId}
+                          </span>
+                          <span className="opacity-60" style={{ color: 'var(--foreground)' }}>
+                            {entry.peopleCount} {entry.peopleCount === 1 ? 'person' : 'people'}
+                          </span>
+                        </div>
+                        <div className="opacity-70 text-xs mb-1" style={{ color: 'var(--foreground)' }}>
+                          {entry.timestamp}
+                        </div>
+                        <div className="text-xs leading-tight" style={{ color: 'var(--foreground)' }}>
+                          {entry.summary}
+                        </div>
                       </div>
-                      <div className="opacity-70 text-xs mb-1" style={{ color: 'var(--foreground)' }}>
-                        {entry.timestamp}
-                      </div>
-                      <div className="text-xs leading-tight" style={{ color: 'var(--foreground)' }}>
-                        {entry.summary}
-                      </div>
+                    ))
+                  ) : (
+                    <div className="text-xs opacity-50 text-center py-4" style={{ color: 'var(--foreground)' }}>
+                      No analysis history yet
                     </div>
-                  ))
-                ) : (
-                  <div className="text-xs opacity-50 text-center py-4" style={{ color: 'var(--foreground)' }}>
-                    {currentCameraId ? 'No analysis history for this camera yet' : 'No camera selected'}
-                  </div>
-                );
-              })()}
+                  )}
+                </div>
+              )}
             </div>
           </div>
         </div>
