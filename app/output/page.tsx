@@ -28,6 +28,12 @@ const WS_URL = getWebSocketURL();
 
 type IntervalOption = 5 | 10 | 30 | 60 | null;
 
+interface InputStream {
+  id: string;
+  stream: MediaStream | null;
+  peerConnection: RTCPeerConnection | null;
+}
+
 export default function Output() {
   const [isConnected, setIsConnected] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -36,11 +42,14 @@ export default function Output() {
   const [lastCaptureTime, setLastCaptureTime] = useState<string | null>(null);
   const [captureCount, setCaptureCount] = useState(0);
   const [captureInterval, setCaptureInterval] = useState<IntervalOption>(5);
+  const [inputs, setInputs] = useState<InputStream[]>([]);
+  const [currentInputIndex, setCurrentInputIndex] = useState(0);
   const [lastGeminiCaptureTime, setLastGeminiCaptureTime] = useState<string | null>(null);
   const [geminiCaptureCount, setGeminiCaptureCount] = useState(0);
   const videoRef = useRef<HTMLVideoElement>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
-  const peerConnectionRef = useRef<RTCPeerConnection | null>(null);
+  const peerConnectionsRef = useRef<Map<string, RTCPeerConnection>>(new Map());
+  const inputStreamsRef = useRef<Map<string, MediaStream>>(new Map());
   const wsRef = useRef<WebSocket | null>(null);
   const captureIntervalRef = useRef<NodeJS.Timeout | null>(null);
   const geminiCaptureIntervalRef = useRef<NodeJS.Timeout | null>(null);
@@ -71,26 +80,62 @@ export default function Output() {
       try {
         const data = JSON.parse(event.data);
 
-        if (data.type === "offer") {
-          // Create peer connection if it doesn't exist
-          if (!peerConnectionRef.current) {
-            const pc = new RTCPeerConnection({
+        if (data.type === "input-list-update") {
+          // Update list of available inputs
+          const newInputs: InputStream[] = data.inputs.map((input: { id: string }) => ({
+            id: input.id,
+            stream: inputStreamsRef.current.get(input.id) || null,
+            peerConnection: peerConnectionsRef.current.get(input.id) || null,
+          }));
+          setInputs(newInputs);
+          
+          // If current index is out of bounds, reset to 0
+          if (currentInputIndex >= newInputs.length && newInputs.length > 0) {
+            setCurrentInputIndex(0);
+          }
+        } else if (data.type === "offer") {
+          const inputId = data.inputId;
+          if (!inputId) return;
+
+          // Create or get peer connection for this input
+          let pc = peerConnectionsRef.current.get(inputId);
+          if (!pc) {
+            pc = new RTCPeerConnection({
               iceServers: [{ urls: "stun:stun.l.google.com:19302" }],
             });
-            peerConnectionRef.current = pc;
+            peerConnectionsRef.current.set(inputId, pc);
 
             // Handle incoming stream
             pc.ontrack = (event) => {
-              if (videoRef.current && event.streams[0]) {
-                videoRef.current.srcObject = event.streams[0];
-                setHasStream(true);
-                videoRef.current.play().catch((err) => {
-                  console.error("Error playing video:", err);
-                  setNeedsUserInteraction(true);
-                });
+              if (event.streams[0]) {
+                const stream = event.streams[0];
+                inputStreamsRef.current.set(inputId, stream);
                 
-                // Start capturing frames every minute once stream is active
-                startCaptureInterval();
+                // Update inputs state
+                setInputs(prev => {
+                  const updated = prev.map(inp => 
+                    inp.id === inputId ? { ...inp, stream } : inp
+                  );
+                  // If input doesn't exist, add it
+                  if (!updated.find(inp => inp.id === inputId)) {
+                    updated.push({ id: inputId, stream, peerConnection: pc || null });
+                  }
+                  return updated;
+                });
+
+                // If this is the first input or matches current, switch to it
+                const currentInput = inputs.length > 0 ? inputs[currentInputIndex] : null;
+                if (!currentInput || inputId === currentInput.id) {
+                  if (videoRef.current) {
+                    videoRef.current.srcObject = stream;
+                    setHasStream(true);
+                    videoRef.current.play().catch((err) => {
+                      console.error("Error playing video:", err);
+                      setNeedsUserInteraction(true);
+                    });
+                    // Start capture will be handled by the effect
+                  }
+                }
               }
             };
 
@@ -101,6 +146,7 @@ export default function Output() {
                   JSON.stringify({
                     type: "ice-candidate",
                     role: "output",
+                    inputId: inputId,
                     candidate: event.candidate,
                   })
                 );
@@ -109,24 +155,22 @@ export default function Output() {
           }
 
           // Set remote description and create answer
-          await peerConnectionRef.current.setRemoteDescription(
-            new RTCSessionDescription(data.offer)
-          );
-
-          const answer = await peerConnectionRef.current.createAnswer();
-          await peerConnectionRef.current.setLocalDescription(answer);
+          await pc.setRemoteDescription(new RTCSessionDescription(data.offer));
+          const answer = await pc.createAnswer();
+          await pc.setLocalDescription(answer);
 
           ws.send(
             JSON.stringify({
               type: "answer",
+              inputId: inputId,
               answer: answer,
             })
           );
         } else if (data.type === "ice-candidate" && data.role === "input") {
-          if (data.candidate && peerConnectionRef.current) {
-            await peerConnectionRef.current.addIceCandidate(
-              new RTCIceCandidate(data.candidate)
-            );
+          const inputId = data.inputId;
+          const pc = inputId ? peerConnectionsRef.current.get(inputId) : null;
+          if (data.candidate && pc) {
+            await pc.addIceCandidate(new RTCIceCandidate(data.candidate));
           }
         }
       } catch (err) {
@@ -146,10 +190,10 @@ export default function Output() {
       setHasStream(false);
       stopCaptureInterval();
       stopGeminiCaptureInterval();
-      if (peerConnectionRef.current) {
-        peerConnectionRef.current.close();
-        peerConnectionRef.current = null;
-      }
+      // Close all peer connections
+      peerConnectionsRef.current.forEach(pc => pc.close());
+      peerConnectionsRef.current.clear();
+      inputStreamsRef.current.clear();
       if (videoRef.current) {
         videoRef.current.srcObject = null;
       }
@@ -157,9 +201,9 @@ export default function Output() {
 
     return () => {
       ws.close();
-      if (peerConnectionRef.current) {
-        peerConnectionRef.current.close();
-      }
+      peerConnectionsRef.current.forEach(pc => pc.close());
+      peerConnectionsRef.current.clear();
+      inputStreamsRef.current.clear();
       // Cleanup capture interval
       if (captureIntervalRef.current) {
         clearInterval(captureIntervalRef.current);
@@ -436,6 +480,35 @@ export default function Output() {
     }
   };
 
+  // Switch to a different input
+  const switchToInput = (index: number) => {
+    if (index < 0 || index >= inputs.length) return;
+    
+    const input = inputs[index];
+    if (input && input.stream && videoRef.current) {
+      videoRef.current.srcObject = input.stream;
+      setCurrentInputIndex(index);
+      setHasStream(true);
+      videoRef.current.play().catch((err) => {
+        console.error("Error playing video:", err);
+        setNeedsUserInteraction(true);
+      });
+      startCaptureInterval();
+    }
+  };
+
+  const goToPrevious = useCallback(() => {
+    if (inputs.length === 0) return;
+    const newIndex = currentInputIndex > 0 ? currentInputIndex - 1 : inputs.length - 1;
+    switchToInput(newIndex);
+  }, [inputs.length, currentInputIndex, switchToInput]);
+
+  const goToNext = useCallback(() => {
+    if (inputs.length === 0) return;
+    const newIndex = currentInputIndex < inputs.length - 1 ? currentInputIndex + 1 : 0;
+    switchToInput(newIndex);
+  }, [inputs.length, currentInputIndex, switchToInput]);
+
   return (
     <div className="min-h-screen p-8 relative overflow-hidden" style={{ background: 'var(--background)' }}>
       <div className="max-w-4xl mx-auto">
@@ -501,6 +574,18 @@ export default function Output() {
         )}
 
         <div className="glass-card rounded-lg p-4 relative hover-glow">
+          {inputs.length > 1 && (
+            <div className="absolute left-4 top-1/2 -translate-y-1/2 z-10">
+              <button
+                onClick={goToPrevious}
+                className="glass-button px-4 py-2 rounded-lg font-medium text-xl"
+                aria-label="Previous camera"
+              >
+                ‹
+              </button>
+            </div>
+          )}
+          
           <video
             ref={videoRef}
             autoPlay
@@ -509,6 +594,29 @@ export default function Output() {
             className="w-full max-w-2xl rounded-lg"
             onClick={handlePlay}
           />
+          
+          {inputs.length > 1 && (
+            <div className="absolute right-4 top-1/2 -translate-y-1/2 z-10">
+              <button
+                onClick={goToNext}
+                className="glass-button px-4 py-2 rounded-lg font-medium text-xl"
+                aria-label="Next camera"
+              >
+                ›
+              </button>
+            </div>
+          )}
+
+          {inputs.length > 1 && (
+            <div className="absolute bottom-4 left-1/2 -translate-x-1/2 z-10">
+              <div className="glass px-4 py-2 rounded-lg">
+                <span className="text-sm font-medium" style={{ color: 'var(--foreground)' }}>
+                  Camera {currentInputIndex + 1} of {inputs.length}
+                </span>
+              </div>
+            </div>
+          )}
+          
           {needsUserInteraction && (
             <div className="absolute inset-0 flex items-center justify-center glass rounded-lg">
               <button

@@ -30,6 +30,7 @@ export default function Input() {
   const [isStreaming, setIsStreaming] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [isConnected, setIsConnected] = useState(false);
+  const [inputId, setInputId] = useState<string | null>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const peerConnectionRef = useRef<RTCPeerConnection | null>(null);
@@ -54,14 +55,19 @@ export default function Input() {
     ws.onopen = () => {
       console.log("Connected to signaling server");
       setIsConnected(true);
-      ws.send(JSON.stringify({ type: "register", role: "input" }));
+      // Generate unique input ID
+      const id = `input-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
+      setInputId(id);
+      ws.send(JSON.stringify({ type: "register", role: "input", inputId: id }));
     };
 
     ws.onmessage = async (event) => {
       try {
         const data = JSON.parse(event.data);
 
-        if (data.type === "answer") {
+        if (data.type === "registered") {
+          setInputId(data.inputId);
+        } else if (data.type === "answer") {
           await peerConnectionRef.current?.setRemoteDescription(
             new RTCSessionDescription(data.answer)
           );
@@ -174,11 +180,12 @@ export default function Input() {
 
         // Handle ICE candidates
         pc.onicecandidate = (event) => {
-          if (event.candidate && wsRef.current?.readyState === WebSocket.OPEN) {
+          if (event.candidate && wsRef.current?.readyState === WebSocket.OPEN && inputId) {
             wsRef.current.send(
               JSON.stringify({
                 type: "ice-candidate",
                 role: "input",
+                inputId: inputId,
                 candidate: event.candidate,
               })
             );
@@ -189,10 +196,11 @@ export default function Input() {
         const offer = await pc.createOffer();
         await pc.setLocalDescription(offer);
 
-        if (wsRef.current?.readyState === WebSocket.OPEN) {
+        if (wsRef.current?.readyState === WebSocket.OPEN && inputId) {
           wsRef.current.send(
             JSON.stringify({
               type: "offer",
+              inputId: inputId,
               offer: offer,
             })
           );
