@@ -227,7 +227,7 @@ export default function Input() {
       <div className="max-w-4xl mx-auto">
         <h1 className="text-2xl mb-6 font-medium" style={{ color: 'var(--foreground)' }}>Input</h1>
 
-        <div className="mb-4 flex gap-4 items-center">
+        <div className="mb-4 flex gap-4 items-center flex-wrap">
           <button
             onClick={toggleCamera}
             disabled={!isConnected}

@@ -26,6 +26,8 @@ function getWebSocketURL(): string {
 
 const WS_URL = getWebSocketURL();
 
+type IntervalOption = 5 | 10 | 30 | 60 | null;
+
 export default function Output() {
   const [isConnected, setIsConnected] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -33,6 +35,7 @@ export default function Output() {
   const [hasStream, setHasStream] = useState(false);
   const [lastCaptureTime, setLastCaptureTime] = useState<string | null>(null);
   const [captureCount, setCaptureCount] = useState(0);
+  const [captureInterval, setCaptureInterval] = useState<IntervalOption>(5);
   const videoRef = useRef<HTMLVideoElement>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const peerConnectionRef = useRef<RTCPeerConnection | null>(null);
@@ -225,23 +228,30 @@ export default function Output() {
     }
   }, []);
 
-  // Start capture interval (every 5 seconds for testing)
+  // Start capture interval based on selected interval
   const startCaptureInterval = useCallback(() => {
     // Clear any existing interval
     if (captureIntervalRef.current) {
       clearInterval(captureIntervalRef.current);
+      captureIntervalRef.current = null;
+    }
+
+    // If interval is null (never), don't start capturing
+    if (captureInterval === null) {
+      console.log("Capture interval set to 'never' - not starting automatic capture");
+      return;
     }
 
     // Capture immediately on stream start
     captureFrame();
 
-    // Then capture every 5 seconds (for testing)
+    // Then capture at the selected interval
     captureIntervalRef.current = setInterval(() => {
       captureFrame();
-    }, 5000); // 5000ms = 5 seconds
+    }, captureInterval * 1000);
 
-    console.log("Started automatic capture every 5 seconds");
-  }, [captureFrame]);
+    console.log(`Started automatic capture every ${captureInterval} seconds`);
+  }, [captureFrame, captureInterval]);
 
   // Stop capture interval
   const stopCaptureInterval = () => {
@@ -251,6 +261,14 @@ export default function Output() {
       console.log("Stopped automatic capture");
     }
   };
+
+  // Restart capture interval when interval option changes
+  useEffect(() => {
+    if (hasStream && captureIntervalRef.current !== null) {
+      // Only restart if we're already capturing
+      startCaptureInterval();
+    }
+  }, [captureInterval, hasStream, startCaptureInterval]);
 
   // Monitor video element for stream (fallback if WebSocket fails but video still works)
   useEffect(() => {
@@ -314,6 +332,31 @@ export default function Output() {
               ? (hasStream ? "Connected - Stream active" : "Connected - Waiting for stream...")
               : "Disconnected"}
           </span>
+          
+          {hasStream && (
+            <div className="flex items-center gap-2">
+              <label htmlFor="capture-interval-select" className="text-sm font-medium" style={{ color: 'var(--foreground)' }}>
+                Capture Interval:
+              </label>
+              <select
+                id="capture-interval-select"
+                value={captureInterval === null ? "never" : captureInterval}
+                onChange={(e) => {
+                  const value = e.target.value;
+                  setCaptureInterval(value === "never" ? null : (parseInt(value) as IntervalOption));
+                }}
+                className="glass-button px-3 py-2 rounded-lg font-medium text-sm"
+                style={{ color: 'var(--foreground)' }}
+              >
+                <option value="5">5 seconds</option>
+                <option value="10">10 seconds</option>
+                <option value="30">30 seconds</option>
+                <option value="60">60 seconds</option>
+                <option value="never">Never</option>
+              </select>
+            </div>
+          )}
+          
           {videoRef.current?.srcObject && (
             <span className="text-sm font-medium px-3 py-1.5 rounded-lg glass text-blue-400">
               📸 Auto-capture: {captureCount} saved
