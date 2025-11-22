@@ -43,9 +43,79 @@ function checkCloudflared() {
 }
 
 function extractTunnelUrl(output) {
-  // Look for URLs in the output
-  const urlMatch = output.match(/https:\/\/[a-zA-Z0-9-]+\.(trycloudflare\.com|cfargotunnel\.com)/);
-  return urlMatch ? urlMatch[0] : null;
+  // Look for tunnel URLs in the output - be very specific to avoid upgrade pages
+  // Cloudflare tunnel URLs typically look like: https://random-string.trycloudflare.com
+  // The actual tunnel URL is usually just the domain with no path
+  
+  // First, try to find URLs that are JUST the domain (no path at all)
+  // These are most likely the actual tunnel URLs
+  const domainOnlyPattern = /https:\/\/[a-zA-Z0-9-]+\.(trycloudflare\.com|cfargotunnel\.com)(?:\s|$|"|'|\))/g;
+  const domainOnlyMatches = output.match(domainOnlyPattern);
+  if (domainOnlyMatches) {
+    for (const url of domainOnlyMatches) {
+      const cleanUrl = url.trim().replace(/["')\s]+$/, ''); // Remove trailing quotes/parens/whitespace
+      // Double-check it's just the domain
+      if (cleanUrl.split('/').length === 3) { // protocol + empty + domain
+        return cleanUrl;
+      }
+    }
+  }
+  
+  // If no domain-only URLs found, look for URLs with minimal paths
+  // But strictly filter out upgrade/help pages
+  const lines = output.split('\n');
+  for (const line of lines) {
+    const urlMatches = line.match(/https:\/\/[a-zA-Z0-9-]+\.(trycloudflare\.com|cfargotunnel\.com)([^\s"']*)/g);
+    if (urlMatches) {
+      for (const url of urlMatches) {
+        const cleanUrl = url.trim();
+        // Strictly reject any URLs with problematic paths
+        if (cleanUrl.includes('/upgrade') || 
+            cleanUrl.includes('/help') || 
+            cleanUrl.includes('/docs') ||
+            cleanUrl.includes('/support') ||
+            cleanUrl.includes('?') ||
+            cleanUrl.includes('&')) {
+          continue;
+        }
+        // Prefer URLs with no path or very short paths
+        const urlParts = cleanUrl.split('/');
+        if (urlParts.length <= 3) { // Just protocol + domain (no path)
+          return cleanUrl;
+        }
+      }
+    }
+  }
+  
+  // Last resort: find any tunnel URL and filter aggressively
+  const allUrls = output.match(/https:\/\/[a-zA-Z0-9-]+\.(trycloudflare\.com|cfargotunnel\.com)[^\s"']*/g);
+  if (allUrls) {
+    const validUrls = allUrls
+      .map(url => url.trim())
+      .filter(url => {
+        const lower = url.toLowerCase();
+        return !lower.includes('/upgrade') && 
+               !lower.includes('/help') && 
+               !lower.includes('/docs') &&
+               !lower.includes('/support') &&
+               !url.includes('?') &&
+               !url.includes('&');
+      })
+      .sort((a, b) => {
+        // Prefer URLs with fewer path segments
+        const aParts = a.split('/').length;
+        const bParts = b.split('/').length;
+        if (aParts !== bParts) return aParts - bParts;
+        // If same number of parts, prefer shorter URLs
+        return a.length - b.length;
+      });
+    
+    if (validUrls.length > 0) {
+      return validUrls[0];
+    }
+  }
+  
+  return null;
 }
 
 function updateEnvFile(webUrl, wsUrl) {
@@ -92,11 +162,17 @@ async function startTunnels() {
       process.stdout.write(`[Web Tunnel] ${output}`);
       
       if (!webResolved) {
+        // Look for the actual tunnel URL - cloudflared usually shows it with "https://"
+        // Common patterns in cloudflared output:
+        // - "https://xyz.trycloudflare.com" (standalone)
+        // - "Visit https://xyz.trycloudflare.com"
+        // - "https://xyz.trycloudflare.com is being served"
         const url = extractTunnelUrl(output);
         if (url) {
           webUrl = url;
           webResolved = true;
           log(`\n✓ Web tunnel ready: ${webUrl}`, 'green');
+          log(`   📌 This is the correct URL to use (ignore any upgrade/help pages)`, 'cyan');
           
           if (wsResolved) {
             updateEnvFile(webUrl, wsUrl);
@@ -116,6 +192,7 @@ async function startTunnels() {
           webUrl = url;
           webResolved = true;
           log(`\n✓ Web tunnel ready: ${webUrl}`, 'green');
+          log(`   📌 This is the correct URL to use (ignore any upgrade/help pages)`, 'cyan');
           
           if (wsResolved) {
             updateEnvFile(webUrl, wsUrl);
@@ -233,8 +310,9 @@ async function main() {
   await new Promise(resolve => setTimeout(resolve, 2000));
   
   // Start tunnels if cloudflared is available
+  let tunnelInfo = null;
   if (hasCloudflared) {
-    await startTunnels();
+    tunnelInfo = await startTunnels();
   } else {
     log('\n⚠️  Skipping tunnel setup (cloudflared not found)', 'yellow');
   }
@@ -243,9 +321,23 @@ async function main() {
   log('\n📝 Services running:', 'bright');
   log('  • Next.js: http://localhost:3000', 'cyan');
   log('  • WebSocket: ws://localhost:8080', 'cyan');
-  if (hasCloudflared) {
-    log('  • Cloudflare tunnels active', 'cyan');
+  
+  // Show tunnel URLs if available
+  if (tunnelInfo && tunnelInfo.webUrl) {
+    log('\n🌐 Tunnel URLs:', 'bright');
+    log(`  • Web App: ${tunnelInfo.webUrl}`, 'green');
+    if (tunnelInfo.wsUrl && tunnelInfo.wsUrl !== tunnelInfo.webUrl) {
+      log(`  • WebSocket: ${tunnelInfo.wsUrl}`, 'green');
+    }
+    log('\n💡 IMPORTANT: Use the Web App URL above (the one starting with https://)', 'yellow');
+    log('   ⚠️  Do NOT use any URLs that lead to upgrade/help pages', 'yellow');
+    log('   📌 The correct URL should be just the domain (e.g., https://xyz.trycloudflare.com)', 'cyan');
+    log('   🔗 Copy and paste the "Web App" URL above into your browser', 'cyan');
+  } else if (hasCloudflared) {
+    log('  • Cloudflare tunnels active (check output above for URLs)', 'cyan');
+    log('  ⚠️  If you see an "upgrade required" page, look for the actual tunnel URL in the output above', 'yellow');
   }
+  
   log('\n💡 Press Ctrl+C to stop all services\n', 'yellow');
   
   // Handle cleanup on exit

@@ -42,6 +42,7 @@ export default function Output() {
   const [lastCaptureTime, setLastCaptureTime] = useState<string | null>(null);
   const [captureCount, setCaptureCount] = useState(0);
   const [captureInterval, setCaptureInterval] = useState<IntervalOption>(5);
+  const [geminiInterval, setGeminiInterval] = useState<IntervalOption>(30);
   const [inputs, setInputs] = useState<InputStream[]>([]);
   const [currentInputIndex, setCurrentInputIndex] = useState(0);
   const [isTransitioning, setIsTransitioning] = useState(false);
@@ -49,9 +50,10 @@ export default function Output() {
   const [lastGeminiCaptureTime, setLastGeminiCaptureTime] = useState<string | null>(null);
   const [geminiCaptureCount, setGeminiCaptureCount] = useState(0);
   // Store analysis data per camera ID
-  const cameraAnalysisRef = useRef<Map<number, { peopleCount: number; summary: string; timestamp: string }>>(new Map());
+  const cameraAnalysisRef = useRef<Map<number, { peopleCount: number; summary: string; timestamp: string; lastUpdateTime: number }>>(new Map());
   const [currentPeopleCount, setCurrentPeopleCount] = useState<number | null>(null);
   const [currentSummary, setCurrentSummary] = useState<string | null>(null);
+  const [lastUpdateSeconds, setLastUpdateSeconds] = useState<number | null>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const hiddenVideoElementsRef = useRef<Map<string, HTMLVideoElement>>(new Map());
@@ -470,7 +472,8 @@ export default function Output() {
           cameraAnalysisRef.current.set(cameraId, {
             peopleCount: result.peopleCount,
             summary: result.summary,
-            timestamp: timestamp
+            timestamp: timestamp,
+            lastUpdateTime: Date.now()
           });
 
           // Update displayed data immediately if this is the currently viewed camera
@@ -524,7 +527,7 @@ export default function Output() {
     }
   }, [captureAndAnalyzeWithGeminiFromStream]);
 
-  // Start Gemini capture interval (every 30 seconds)
+  // Start Gemini capture interval based on selected interval
   const startGeminiCaptureInterval = useCallback(() => {
     // Clear any existing interval
     if (geminiCaptureIntervalRef.current) {
@@ -532,16 +535,22 @@ export default function Output() {
       geminiCaptureIntervalRef.current = null;
     }
 
+    // If interval is null (never), don't start capturing
+    if (geminiInterval === null) {
+      console.log("Gemini interval set to 'never' - not starting automatic Gemini capture");
+      return;
+    }
+
     // Capture immediately
     captureAndAnalyzeWithGemini();
 
-    // Then capture every 30 seconds
+    // Then capture at the selected interval
     geminiCaptureIntervalRef.current = setInterval(() => {
       captureAndAnalyzeWithGemini();
-    }, 30000); // 30 seconds
+    }, geminiInterval * 1000);
 
-    console.log("Started automatic Gemini capture every 30 seconds");
-  }, [captureAndAnalyzeWithGemini]);
+    console.log(`Started automatic Gemini capture every ${geminiInterval} seconds`);
+  }, [captureAndAnalyzeWithGemini, geminiInterval]);
 
   // Stop Gemini capture interval
   const stopGeminiCaptureInterval = () => {
@@ -597,10 +606,18 @@ export default function Output() {
           if (analysis) {
             setCurrentPeopleCount(analysis.peopleCount);
             setCurrentSummary(analysis.summary);
+            // Initialize last update seconds
+            if (analysis.lastUpdateTime) {
+              const secondsAgo = Math.floor((Date.now() - analysis.lastUpdateTime) / 1000);
+              setLastUpdateSeconds(secondsAgo);
+            } else {
+              setLastUpdateSeconds(null);
+            }
           } else {
             // No analysis data yet for this camera
             setCurrentPeopleCount(null);
             setCurrentSummary(null);
+            setLastUpdateSeconds(null);
           }
         } else {
           setCurrentPeopleCount(null);
@@ -632,6 +649,50 @@ export default function Output() {
       stopGeminiCaptureInterval();
     };
   }, [hasStream, startGeminiCaptureInterval]);
+
+  // Restart Gemini capture interval when interval option changes
+  useEffect(() => {
+    if (hasStream && geminiCaptureIntervalRef.current !== null) {
+      // Only restart if we're already capturing
+      startGeminiCaptureInterval();
+    }
+  }, [geminiInterval, hasStream, startGeminiCaptureInterval]);
+
+  // Update last update seconds counter
+  useEffect(() => {
+    if (inputs.length > 0 && currentInputIndex < inputs.length) {
+      const currentInput = inputs[currentInputIndex];
+      if (currentInput) {
+        const currentCameraId = inputToCameraIdRef.current.get(currentInput.id);
+        if (currentCameraId) {
+          const updateInterval = setInterval(() => {
+            const analysis = cameraAnalysisRef.current.get(currentCameraId);
+            if (analysis && analysis.lastUpdateTime) {
+              const secondsAgo = Math.floor((Date.now() - analysis.lastUpdateTime) / 1000);
+              setLastUpdateSeconds(secondsAgo);
+            } else {
+              setLastUpdateSeconds(null);
+            }
+          }, 1000); // Update every second
+
+          // Initial calculation
+          const analysis = cameraAnalysisRef.current.get(currentCameraId);
+          if (analysis && analysis.lastUpdateTime) {
+            const secondsAgo = Math.floor((Date.now() - analysis.lastUpdateTime) / 1000);
+            setLastUpdateSeconds(secondsAgo);
+          } else {
+            setLastUpdateSeconds(null);
+          }
+
+          return () => clearInterval(updateInterval);
+        } else {
+          setLastUpdateSeconds(null);
+        }
+      }
+    } else {
+      setLastUpdateSeconds(null);
+    }
+  }, [inputs, currentInputIndex, currentSummary, currentPeopleCount]);
 
   // Monitor video element for stream (fallback if WebSocket fails but video still works)
   useEffect(() => {
@@ -887,11 +948,41 @@ export default function Output() {
               </select>
             </div>
 
+            <div className="mb-4">
+              <label htmlFor="gemini-interval-select" className="text-sm font-medium block mb-2" style={{ color: 'var(--foreground)' }}>
+                Gemini Analysis Interval
+              </label>
+              <select
+                id="gemini-interval-select"
+                value={geminiInterval === null ? 'never' : geminiInterval}
+                onChange={(e) => {
+                  const value = e.target.value;
+                  setGeminiInterval(value === 'never' ? null : (parseInt(value) as IntervalOption));
+                }}
+                className="glass-button px-3 py-2 rounded-lg font-medium text-sm w-full"
+                style={{ color: 'var(--foreground)' }}
+              >
+                <option value="5">5 seconds</option>
+                <option value="10">10 seconds</option>
+                <option value="30">30 seconds</option>
+                <option value="60">60 seconds</option>
+                <option value="never">Never</option>
+              </select>
+            </div>
+
             <div className="mb-4 flex flex-col gap-2">
-              <div className="text-sm font-medium px-3 py-1.5 rounded-lg glass text-blue-400">📸 Auto-capture: {captureCount} saved</div>
-              <div className="text-sm font-medium px-3 py-1.5 rounded-lg glass text-purple-400">🤖 Gemini: {geminiCaptureCount} analyzed</div>
-              {lastCaptureTime && <div className="text-xs px-2 py-1 rounded glass opacity-70">Last capture: {lastCaptureTime}</div>}
-              {lastGeminiCaptureTime && <div className="text-xs px-2 py-1 rounded glass opacity-70">Last Gemini: {lastGeminiCaptureTime}</div>}
+              <div className="px-3 py-1.5 rounded-lg glass text-blue-400">
+                <div className="text-sm font-medium">📸 Auto-capture: {captureCount} saved</div>
+                {lastCaptureTime && (
+                  <div className="text-xs opacity-70 mt-1">Last: {lastCaptureTime}</div>
+                )}
+              </div>
+              <div className="px-3 py-1.5 rounded-lg glass text-purple-400">
+                <div className="text-sm font-medium">🤖 Gemini: {geminiCaptureCount} analyzed</div>
+                {lastGeminiCaptureTime && (
+                  <div className="text-xs opacity-70 mt-1">Last: {lastGeminiCaptureTime}</div>
+                )}
+              </div>
             </div>
 
             <hr className="my-3 border-t border-gray-200/10" />
@@ -912,7 +1003,14 @@ export default function Output() {
             )}
 
             {currentSummary && (
-              <div className="mt-2 text-sm leading-relaxed" style={{ color: 'var(--foreground)' }}>{currentSummary}</div>
+              <div className="mt-2">
+                <div className="text-sm leading-relaxed mb-1" style={{ color: 'var(--foreground)' }}>{currentSummary}</div>
+                {lastUpdateSeconds !== null && (
+                  <div className="text-xs opacity-50" style={{ color: 'var(--foreground)' }}>
+                    Last updated {lastUpdateSeconds}s ago
+                  </div>
+                )}
+              </div>
             )}
           </div>
         </div>
