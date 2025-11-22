@@ -44,12 +44,15 @@ export default function Output() {
   const [captureInterval, setCaptureInterval] = useState<IntervalOption>(5);
   const [inputs, setInputs] = useState<InputStream[]>([]);
   const [currentInputIndex, setCurrentInputIndex] = useState(0);
+  const [lastGeminiCaptureTime, setLastGeminiCaptureTime] = useState<string | null>(null);
+  const [geminiCaptureCount, setGeminiCaptureCount] = useState(0);
   const videoRef = useRef<HTMLVideoElement>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const peerConnectionsRef = useRef<Map<string, RTCPeerConnection>>(new Map());
   const inputStreamsRef = useRef<Map<string, MediaStream>>(new Map());
   const wsRef = useRef<WebSocket | null>(null);
   const captureIntervalRef = useRef<NodeJS.Timeout | null>(null);
+  const geminiCaptureIntervalRef = useRef<NodeJS.Timeout | null>(null);
 
   useEffect(() => {
     // Warn if on HTTPS but no explicit WebSocket URL is set
@@ -186,6 +189,7 @@ export default function Output() {
       setIsConnected(false);
       setHasStream(false);
       stopCaptureInterval();
+      stopGeminiCaptureInterval();
       // Close all peer connections
       peerConnectionsRef.current.forEach(pc => pc.close());
       peerConnectionsRef.current.clear();
@@ -203,6 +207,10 @@ export default function Output() {
       // Cleanup capture interval
       if (captureIntervalRef.current) {
         clearInterval(captureIntervalRef.current);
+      }
+      // Cleanup Gemini capture interval
+      if (geminiCaptureIntervalRef.current) {
+        clearInterval(geminiCaptureIntervalRef.current);
       }
     };
   }, []);
@@ -272,6 +280,100 @@ export default function Output() {
     }
   }, []);
 
+  // Function to capture frame and analyze with Gemini
+  const captureAndAnalyzeWithGemini = useCallback(async () => {
+    if (!videoRef.current) {
+      console.log("No video element for Gemini capture");
+      return;
+    }
+
+    const video = videoRef.current;
+    
+    // Check if video is ready
+    if (!video.srcObject || video.readyState < 2 || video.videoWidth === 0 || video.videoHeight === 0) {
+      console.log("Video not ready for Gemini capture");
+      return;
+    }
+
+    // Create canvas if it doesn't exist
+    if (!canvasRef.current) {
+      canvasRef.current = document.createElement('canvas');
+    }
+    
+    const canvas = canvasRef.current;
+    canvas.width = video.videoWidth;
+    canvas.height = video.videoHeight;
+    
+    const ctx = canvas.getContext('2d');
+    if (!ctx) {
+      console.error("Failed to get canvas context for Gemini capture");
+      return;
+    }
+
+    // Draw video frame to canvas
+    ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+
+    // Convert canvas to base64 image
+    const imageData = canvas.toDataURL('image/png');
+
+    // Send to Gemini API route
+    try {
+      const formData = new FormData();
+      formData.append('image', imageData);
+
+      const response = await fetch('/api/gemini-capture', {
+        method: 'POST',
+        body: formData,
+      });
+
+      if (response.ok) {
+        const result = await response.json();
+        const timestamp = new Date().toLocaleString();
+        setLastGeminiCaptureTime(timestamp);
+        setGeminiCaptureCount(prev => prev + 1);
+        console.log(`✅ Gemini capture saved: ${result.filename} at ${timestamp}`);
+        console.log(`📝 Summary: ${result.summary}`);
+      } else {
+        const errorText = await response.text();
+        console.error('❌ Failed to save Gemini capture:', response.status, errorText);
+        console.error('Response details:', { status: response.status, statusText: response.statusText });
+      }
+    } catch (err) {
+      console.error('❌ Error capturing frame with Gemini:', err);
+      if (err instanceof Error) {
+        console.error('Error details:', err.message, err.stack);
+      }
+    }
+  }, []);
+
+  // Start Gemini capture interval (every 30 seconds)
+  const startGeminiCaptureInterval = useCallback(() => {
+    // Clear any existing interval
+    if (geminiCaptureIntervalRef.current) {
+      clearInterval(geminiCaptureIntervalRef.current);
+      geminiCaptureIntervalRef.current = null;
+    }
+
+    // Capture immediately
+    captureAndAnalyzeWithGemini();
+
+    // Then capture every 30 seconds
+    geminiCaptureIntervalRef.current = setInterval(() => {
+      captureAndAnalyzeWithGemini();
+    }, 30000); // 30 seconds
+
+    console.log("Started automatic Gemini capture every 30 seconds");
+  }, [captureAndAnalyzeWithGemini]);
+
+  // Stop Gemini capture interval
+  const stopGeminiCaptureInterval = () => {
+    if (geminiCaptureIntervalRef.current) {
+      clearInterval(geminiCaptureIntervalRef.current);
+      geminiCaptureIntervalRef.current = null;
+      console.log("Stopped automatic Gemini capture");
+    }
+  };
+
   // Start capture interval based on selected interval
   const startCaptureInterval = useCallback(() => {
     // Clear any existing interval
@@ -314,6 +416,18 @@ export default function Output() {
     }
   }, [captureInterval, hasStream, startCaptureInterval]);
 
+  // Start Gemini capture interval when stream becomes active
+  useEffect(() => {
+    if (hasStream) {
+      startGeminiCaptureInterval();
+    } else {
+      stopGeminiCaptureInterval();
+    }
+    return () => {
+      stopGeminiCaptureInterval();
+    };
+  }, [hasStream, startGeminiCaptureInterval]);
+
   // Monitor video element for stream (fallback if WebSocket fails but video still works)
   useEffect(() => {
     const checkVideoStream = () => {
@@ -351,6 +465,7 @@ export default function Output() {
   useEffect(() => {
     return () => {
       stopCaptureInterval();
+      stopGeminiCaptureInterval();
     };
   }, []);
 
@@ -431,13 +546,23 @@ export default function Output() {
           )}
           
           {videoRef.current?.srcObject && (
-            <span className="text-sm font-medium px-3 py-1.5 rounded-lg glass text-blue-400">
-              📸 Auto-capture: {captureCount} saved
-            </span>
+            <>
+              <span className="text-sm font-medium px-3 py-1.5 rounded-lg glass text-blue-400">
+                📸 Auto-capture: {captureCount} saved
+              </span>
+              <span className="text-sm font-medium px-3 py-1.5 rounded-lg glass text-purple-400">
+                🤖 Gemini: {geminiCaptureCount} analyzed
+              </span>
+            </>
           )}
           {lastCaptureTime && (
             <span className="text-xs px-2 py-1 rounded glass opacity-70">
-              Last: {lastCaptureTime}
+              Last capture: {lastCaptureTime}
+            </span>
+          )}
+          {lastGeminiCaptureTime && (
+            <span className="text-xs px-2 py-1 rounded glass opacity-70">
+              Last Gemini: {lastGeminiCaptureTime}
             </span>
           )}
         </div>
