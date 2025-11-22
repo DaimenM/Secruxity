@@ -93,3 +93,31 @@
 
 [Device 2] 2025-11-22T19:43:07.194Z - {"peopleCount":1,"summary":"The image shows a partial view of a person looking up at a white drop ceiling. The ceiling has several vent grilles and visible water damage stains on one of the tiles."}
 
+[Device 1] 2025-11-22T19:43:34.133Z - {"peopleCount":0,"summary":"The image shows a view looking up at a white acoustic tile ceiling with two rectangular air conditioning units mounted near a beige wall. A brown water stain is visible on one of the ceiling tiles in the bottom right."}
+
+[Device 2] 2025-11-22T19:43:38.982Z - {"peopleCount":1,"summary":"The image shows a partial view of a person wearing a beanie and headphones, looking up at a white tiled ceiling with visible water stains and some missing tiles."}
+
+[Device 1] 2025-11-22T19:44:03.725Z - {"peopleCount":2,"summary":"The image captures a low-angle view of a white ceiling with acoustic tiles, featuring two prominent white HVAC units. Partially visible human elements include a blurry hand holding an object in the top-left and a shoulder with a round, light-colored object in the bottom-right."}
+
+[Device 2] 2025-11-22T19:44:15.151Z - {"peopleCount":1,"summary":"The image features a partial view of a person in the foreground, with an acoustic tile ceiling overhead. The ceiling shows a grid pattern, some water stains, and includes air vents and lighting fixtures."}
+
+[Device 1] 2025-11-22T19:44:34.137Z - {"peopleCount":0,"summary":"The image shows a ceiling composed of acoustic tiles with two white rectangular air conditioning or ventilation units mounted near a light-colored wall. A blurry, circular object and a glimpse of a screen are visible in the top-left corner."}
+
+[Device 2] 2025-11-22T19:44:37.812Z - {"peopleCount":1,"summary":"The image shows a ceiling with white acoustic tiles, some displaying water damage and a missing tile. In the foreground, part of a person's shoulder and arm in a black shirt are visible from a low angle."}
+
+[Device 1] 2025-11-22T19:45:04.332Z - {"peopleCount":0,"summary":"The image provides an upward view of an indoor ceiling featuring two wall-mounted HVAC units. The ceiling itself is composed of white, textured acoustic tiles with a grid pattern."}
+
+[Device 2] 2025-11-22T19:45:09.328Z - {"peopleCount":1,"summary":"The image captures a partial view of a person wearing a black t-shirt and a beanie, seen from a low angle. Above and behind them is a ceiling with white acoustic tiles, some showing discoloration."}
+
+[Device 1] 2025-11-22T19:45:34.235Z - {"peopleCount":0,"summary":"A low-angle view captures a white drop ceiling with two rectangular HVAC units mounted along the wall. A blurred object, a screen displaying a desktop, and part of a shoe are also visible in the frame."}
+
+[Device 2] 2025-11-22T19:45:42.331Z - {"peopleCount":1,"summary":"The image shows a person from the chest up, wearing a striped beanie, black-rimmed glasses, and a black t-shirt, looking upwards. A drop ceiling with some discolored tiles is visible in the background."}
+
+[Device 1] 2025-11-22T19:46:04.080Z - {"peopleCount":1,"summary":"The image shows a low-angle view of a drop ceiling with white acoustic tiles and two HVAC units mounted near a wall. A person's limb is visible in the bottom right corner."}
+
+[Device 2] 2025-11-22T19:46:08.362Z - {"peopleCount":1,"summary":"The image features a partial view of a person looking up at a white grid ceiling. Several ceiling tiles exhibit noticeable water stains, indicating a leak or past water damage."}
+
+[Device 1] 2025-11-22T19:46:34.439Z - {"peopleCount":0,"summary":"The image shows an upward view of an interior ceiling composed of white acoustic tiles, featuring two wall-mounted HVAC units with grilles. A blurred object and a partial screen are visible on the left, while a brown stain is present on one of the ceiling tiles."}
+
+[Device 2] 2025-11-22T19:46:39.334Z - {"peopleCount":1,"summary":"The image shows the back of a person wearing a black beanie and shirt, looking up at a white acoustic tile ceiling with noticeable water stains on some tiles."}
+
