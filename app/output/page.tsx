@@ -44,6 +44,8 @@ export default function Output() {
   const [captureInterval, setCaptureInterval] = useState<IntervalOption>(5);
   const [inputs, setInputs] = useState<InputStream[]>([]);
   const [currentInputIndex, setCurrentInputIndex] = useState(0);
+  const [isTransitioning, setIsTransitioning] = useState(false);
+  const [transitionDirection, setTransitionDirection] = useState<'left' | 'right'>('right');
   const [lastGeminiCaptureTime, setLastGeminiCaptureTime] = useState<string | null>(null);
   const [geminiCaptureCount, setGeminiCaptureCount] = useState(0);
   // Store analysis data per camera ID
@@ -684,18 +686,30 @@ export default function Output() {
   };
 
   // Switch to a different input
-  const switchToInput = (index: number) => {
+  const switchToInput = (index: number, direction: 'left' | 'right' = 'right') => {
     if (index < 0 || index >= inputs.length) return;
 
     const input = inputs[index];
     if (input && input.stream && videoRef.current) {
-      videoRef.current.srcObject = input.stream;
-      setCurrentInputIndex(index);
-      setHasStream(true);
-      videoRef.current.play().catch((err) => {
-        console.error("Error playing video:", err);
-        setNeedsUserInteraction(true);
-      });
+      setTransitionDirection(direction);
+      setIsTransitioning(true);
+
+      // Fade out and switch
+      setTimeout(() => {
+        videoRef.current!.srcObject = input.stream;
+        setCurrentInputIndex(index);
+        setHasStream(true);
+        videoRef.current!.play().catch((err) => {
+          console.error("Error playing video:", err);
+          setNeedsUserInteraction(true);
+        });
+
+        // Fade back in
+        setTimeout(() => {
+          setIsTransitioning(false);
+        }, 50);
+      }, 300);
+
       startCaptureInterval();
     }
   };
@@ -703,13 +717,13 @@ export default function Output() {
   const goToPrevious = useCallback(() => {
     if (inputs.length === 0) return;
     const newIndex = currentInputIndex > 0 ? currentInputIndex - 1 : inputs.length - 1;
-    switchToInput(newIndex);
+    switchToInput(newIndex, 'left');
   }, [inputs.length, currentInputIndex, switchToInput]);
 
   const goToNext = useCallback(() => {
     if (inputs.length === 0) return;
     const newIndex = currentInputIndex < inputs.length - 1 ? currentInputIndex + 1 : 0;
-    switchToInput(newIndex);
+    switchToInput(newIndex, 'right');
   }, [inputs.length, currentInputIndex, switchToInput]);
 
   return (
@@ -735,8 +749,11 @@ export default function Output() {
               <div className="absolute left-4 top-1/2 -translate-y-1/2 z-10">
                 <button
                   onClick={goToPrevious}
-                  className="glass-button px-4 py-2 rounded-lg font-medium text-xl"
+                  className="glass-button px-4 py-2 rounded-lg font-medium text-xl transition-all duration-200 hover:shadow-lg"
                   aria-label="Previous camera"
+                  style={{
+                    opacity: isTransitioning ? 0.5 : 1,
+                  }}
                 >
                   ‹
                 </button>
@@ -748,17 +765,55 @@ export default function Output() {
               autoPlay
               playsInline
               muted
-              className="w-full h-full rounded-lg object-contain"
+              className="w-full h-full rounded-lg object-contain transition-all duration-300"
               onClick={handlePlay}
-              style={{ display: 'block' }}
+              style={{
+                display: 'block',
+                opacity: isTransitioning ? 0 : 1,
+                transform: isTransitioning
+                  ? transitionDirection === 'right'
+                    ? 'translateX(20px) scale(0.98)'
+                    : 'translateX(-20px) scale(0.98)'
+                  : 'translateX(0) scale(1)',
+              }}
             />
+
+            {isTransitioning && (
+              <div className="absolute inset-0 flex items-center justify-center backdrop-blur-sm rounded-lg pointer-events-none"
+                style={{
+                  background: 'radial-gradient(circle, rgba(74, 158, 255, 0.1) 0%, rgba(0, 0, 0, 0.3) 100%)',
+                }}>
+                <div className="flex flex-col items-center gap-3">
+                  <div className="relative w-12 h-12">
+                    <div
+                      className="absolute inset-0 rounded-full border-3 border-transparent"
+                      style={{
+                        borderTopColor: 'var(--accent)',
+                        borderRightColor: 'rgba(74, 158, 255, 0.3)',
+                        animation: 'spin 0.8s linear infinite',
+                      }}
+                    ></div>
+                  </div>
+                  <span className="text-sm font-medium px-3 py-1 rounded-lg backdrop-blur-md"
+                    style={{
+                      color: 'var(--accent)',
+                      background: 'rgba(0, 0, 0, 0.4)',
+                    }}>
+                    Switching cameras...
+                  </span>
+                </div>
+              </div>
+            )}
 
             {inputs.length > 1 && (
               <div className="absolute right-4 top-1/2 -translate-y-1/2 z-10">
                 <button
                   onClick={goToNext}
-                  className="glass-button px-4 py-2 rounded-lg font-medium text-xl"
+                  className="glass-button px-4 py-2 rounded-lg font-medium text-xl transition-all duration-200 hover:shadow-lg"
                   aria-label="Next camera"
+                  style={{
+                    opacity: isTransitioning ? 0.5 : 1,
+                  }}
                 >
                   ›
                 </button>
@@ -767,7 +822,11 @@ export default function Output() {
 
             {inputs.length > 1 && (
               <div className="absolute bottom-4 left-1/2 -translate-x-1/2 z-10">
-                <div className="glass px-4 py-2 rounded-lg">
+                <div className="glass px-4 py-2 rounded-lg transition-all duration-300 transform"
+                  style={{
+                    opacity: isTransitioning ? 0.5 : 1,
+                    transform: isTransitioning ? 'scale(0.9)' : 'scale(1)',
+                  }}>
                   <span className="text-sm font-medium" style={{ color: 'var(--foreground)' }}>
                     Camera {currentInputIndex + 1} of {inputs.length}
                   </span>

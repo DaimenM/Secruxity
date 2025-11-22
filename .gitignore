@@ -48,3 +48,7 @@ next-env.d.ts
 /captures
 /gemini-captures
 /device*_captures
+
+
+#gemini summary file
+gemini-summary.txt
