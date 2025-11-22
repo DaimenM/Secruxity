@@ -60,8 +60,9 @@ export default function ThemeToggle() {
   return (
     <button
       onClick={handleToggle}
-      className="glass-button px-4 py-2 text-sm rounded-lg font-medium fixed top-4 right-4 z-50"
+      className="glass-button px-4 py-2 text-sm rounded-lg font-medium fixed top-6 right-6 z-50"
       aria-label="Toggle theme"
+      style={{ minWidth: '48px', minHeight: '48px' }}
     >
       {theme === "dark" ? "🌙" : "💜"}
     </button>
