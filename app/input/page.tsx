@@ -35,6 +35,8 @@ export default function Input() {
   const streamRef = useRef<MediaStream | null>(null);
   const peerConnectionRef = useRef<RTCPeerConnection | null>(null);
   const wsRef = useRef<WebSocket | null>(null);
+  const wakeLockRef = useRef<WakeLockSentinel | null>(null);
+  const isStreamingRef = useRef<boolean>(false);
 
   useEffect(() => {
     // Warn if on HTTPS but no explicit WebSocket URL is set
@@ -110,6 +112,43 @@ export default function Input() {
     };
   }, []);
 
+  // Request wake lock to prevent device from sleeping
+  const requestWakeLock = async () => {
+    if ('wakeLock' in navigator) {
+      try {
+        const wakeLock = await (navigator as any).wakeLock.request('screen');
+        wakeLockRef.current = wakeLock;
+        console.log('Wake lock acquired - device will stay awake');
+        
+        // Handle wake lock release (e.g., user switches tabs, battery saver)
+        wakeLock.addEventListener('release', () => {
+          console.log('Wake lock released');
+          wakeLockRef.current = null;
+          // Try to reacquire if still streaming
+          if (isStreamingRef.current) {
+            requestWakeLock();
+          }
+        });
+      } catch (err) {
+        console.warn('Failed to acquire wake lock:', err);
+        // Wake lock is optional, so we don't show an error to the user
+      }
+    }
+  };
+
+  // Release wake lock
+  const releaseWakeLock = async () => {
+    if (wakeLockRef.current) {
+      try {
+        await wakeLockRef.current.release();
+        wakeLockRef.current = null;
+        console.log('Wake lock released');
+      } catch (err) {
+        console.warn('Failed to release wake lock:', err);
+      }
+    }
+  };
+
   const toggleCamera = async () => {
     if (isStreaming) {
       // Turn off camera
@@ -128,6 +167,9 @@ export default function Input() {
         videoRef.current.pause();
         videoRef.current.srcObject = null;
       }
+      // Release wake lock when stopping stream
+      await releaseWakeLock();
+      isStreamingRef.current = false;
       setIsStreaming(false);
       setError(null);
     } else {
@@ -179,6 +221,9 @@ export default function Input() {
           await videoRef.current.play();
         }
 
+        // Request wake lock to keep device awake while streaming
+        await requestWakeLock();
+
         // Create peer connection
         const pc = new RTCPeerConnection({
           iceServers: [{ urls: "stun:stun.l.google.com:19302" }],
@@ -218,6 +263,7 @@ export default function Input() {
           );
         }
 
+        isStreamingRef.current = true;
         setIsStreaming(true);
       } catch (err) {
         setError("Failed to access camera and microphone. Please check permissions.");
@@ -226,6 +272,21 @@ export default function Input() {
       }
     }
   };
+
+  // Handle visibility changes to reacquire wake lock if needed
+  useEffect(() => {
+    const handleVisibilityChange = async () => {
+      if (document.visibilityState === 'visible' && isStreamingRef.current && !wakeLockRef.current) {
+        // Reacquire wake lock if page becomes visible and we're still streaming
+        await requestWakeLock();
+      }
+    };
+
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+    return () => {
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+    };
+  }, [isStreaming]);
 
   // Cleanup on unmount
   useEffect(() => {
@@ -239,6 +300,8 @@ export default function Input() {
       if (wsRef.current) {
         wsRef.current.close();
       }
+      // Release wake lock on unmount
+      releaseWakeLock();
     };
   }, []);
 
