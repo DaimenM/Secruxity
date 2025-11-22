@@ -46,7 +46,9 @@ export default function Output() {
   const [currentInputIndex, setCurrentInputIndex] = useState(0);
   const [lastGeminiCaptureTime, setLastGeminiCaptureTime] = useState<string | null>(null);
   const [geminiCaptureCount, setGeminiCaptureCount] = useState(0);
-  const [peopleCount, setPeopleCount] = useState<number | null>(null);
+  // Store analysis data per camera ID
+  const cameraAnalysisRef = useRef<Map<number, { peopleCount: number; summary: string; timestamp: string }>>(new Map());
+  const [currentPeopleCount, setCurrentPeopleCount] = useState<number | null>(null);
   const [currentSummary, setCurrentSummary] = useState<string | null>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -408,30 +410,15 @@ export default function Output() {
         };
       });
     }
-<<<<<<< HEAD
 
-    const video = videoRef.current;
-
-=======
-    
->>>>>>> 57a671138679b8b6f522b50daba4ce0fe01efde5
     // Check if video is ready
     if (video.readyState < 2 || video.videoWidth === 0 || video.videoHeight === 0) {
       console.log(`Video not ready for Gemini capture (camera ${cameraId})`);
       return;
     }
 
-<<<<<<< HEAD
-    // Create canvas if it doesn't exist
-    if (!canvasRef.current) {
-      canvasRef.current = document.createElement('canvas');
-    }
-
-    const canvas = canvasRef.current;
-=======
     // Create canvas for this capture
     const canvas = document.createElement('canvas');
->>>>>>> 57a671138679b8b6f522b50daba4ce0fe01efde5
     canvas.width = video.videoWidth;
     canvas.height = video.videoHeight;
 
@@ -464,20 +451,33 @@ export default function Output() {
         setLastGeminiCaptureTime(timestamp);
         setGeminiCaptureCount(prev => prev + 1);
 
-        // Update people count and summary from the response
-        if (typeof result.peopleCount === 'number') {
-          setPeopleCount(result.peopleCount);
-        }
-        if (typeof result.summary === 'string') {
-          setCurrentSummary(result.summary);
-        }
-<<<<<<< HEAD
+        // Store analysis data for this specific camera
+        if (typeof result.peopleCount === 'number' && typeof result.summary === 'string') {
+          cameraAnalysisRef.current.set(cameraId, {
+            peopleCount: result.peopleCount,
+            summary: result.summary,
+            timestamp: timestamp
+          });
 
-        console.log(`✅ Gemini capture saved: ${result.filename} at ${timestamp}`);
-=======
-        
+          // Update displayed data immediately if this is the currently viewed camera
+          // Use functional updates to get current state
+          setCurrentInputIndex(currentIdx => {
+            setInputs(currentInputs => {
+              if (currentInputs.length > 0 && currentIdx < currentInputs.length) {
+                const currentInput = currentInputs[currentIdx];
+                const currentCameraId = inputToCameraIdRef.current.get(currentInput?.id || '');
+                if (currentCameraId === cameraId) {
+                  setCurrentPeopleCount(result.peopleCount);
+                  setCurrentSummary(result.summary);
+                }
+              }
+              return currentInputs;
+            });
+            return currentIdx;
+          });
+        }
+
         console.log(`✅ Gemini capture saved for Device ${cameraId}: ${result.filename} at ${timestamp}`);
->>>>>>> 57a671138679b8b6f522b50daba4ce0fe01efde5
         console.log(`📝 People count: ${result.peopleCount}, Summary: ${result.summary}`);
       } else {
         const errorText = await response.text();
@@ -571,6 +571,33 @@ export default function Output() {
       console.log("Stopped automatic capture");
     }
   };
+
+  // Update displayed analysis data when switching cameras
+  useEffect(() => {
+    if (inputs.length > 0 && currentInputIndex < inputs.length) {
+      const currentInput = inputs[currentInputIndex];
+      if (currentInput) {
+        const currentCameraId = inputToCameraIdRef.current.get(currentInput.id);
+        if (currentCameraId) {
+          const analysis = cameraAnalysisRef.current.get(currentCameraId);
+          if (analysis) {
+            setCurrentPeopleCount(analysis.peopleCount);
+            setCurrentSummary(analysis.summary);
+          } else {
+            // No analysis data yet for this camera
+            setCurrentPeopleCount(null);
+            setCurrentSummary(null);
+          }
+        } else {
+          setCurrentPeopleCount(null);
+          setCurrentSummary(null);
+        }
+      }
+    } else {
+      setCurrentPeopleCount(null);
+      setCurrentSummary(null);
+    }
+  }, [inputs, currentInputIndex]);
 
   // Restart capture interval when interval option changes
   useEffect(() => {
@@ -798,11 +825,13 @@ export default function Output() {
 
             <hr className="my-3 border-t border-gray-200/10" />
 
-            <h2 className="text-lg font-medium mb-3" style={{ color: 'var(--foreground)' }}>Live Analysis</h2>
-            {peopleCount !== null ? (
+            <h2 className="text-lg font-medium mb-3" style={{ color: 'var(--foreground)' }}>
+              Live Analysis {inputs.length > 0 && currentInputIndex < inputs.length ? `(Camera ${currentInputIndex + 1})` : ''}
+            </h2>
+            {currentPeopleCount !== null ? (
               <div className="mb-4">
-                <div className="text-5xl font-bold mb-1" style={{ color: 'var(--accent)' }}>{peopleCount}</div>
-                <div className="text-sm opacity-70" style={{ color: 'var(--foreground)' }}>{peopleCount === 1 ? 'person' : 'people'}</div>
+                <div className="text-5xl font-bold mb-1" style={{ color: 'var(--accent)' }}>{currentPeopleCount}</div>
+                <div className="text-sm opacity-70" style={{ color: 'var(--foreground)' }}>{currentPeopleCount === 1 ? 'person' : 'people'}</div>
               </div>
             ) : (
               <div className="mb-4">

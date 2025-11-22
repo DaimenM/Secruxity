@@ -93,3 +93,85 @@
 
 [Device 2] 2025-11-22T19:43:07.194Z - {"peopleCount":1,"summary":"The image shows a partial view of a person looking up at a white drop ceiling. The ceiling has several vent grilles and visible water damage stains on one of the tiles."}
 
+[Device 1] 2025-11-22T19:54:59.183Z - {"peopleCount":1,"summary":"A young man with dark hair and glasses is looking forward, possibly taking a selfie, in an indoor setting. Ceiling tiles and vents are visible above him."}
+
+[Device 1] 2025-11-22T19:55:09.581Z - {"peopleCount":1,"summary":"The image shows a young man with dark hair and glasses looking directly at the camera. He is wearing a black hoodie, and a tiled ceiling with some discoloration is visible in the background."}
+
+[Device 1] 2025-11-22T19:55:11.979Z - {"peopleCount":1,"summary":"A young man with glasses, a mustache, and a black hoodie looks directly at the camera. The background shows an indoor ceiling with lights and discolored tiles."}
+
+[Device 1] 2025-11-22T19:55:13.155Z - {"peopleCount":1,"summary":"A young man wearing glasses and a black hoodie takes a selfie, looking up at the camera. The background shows a tiled ceiling with a visible water stain and a ventilation grate."}
+
+[Device 1] 2025-11-22T19:55:13.468Z - {"peopleCount":1,"summary":"A young man wearing glasses and a black hoodie takes a selfie. The background shows a ceiling with white acoustic tiles, some displaying water stains, and air vents."}
+
+[Device 1] 2025-11-22T19:55:15.120Z - {"peopleCount":1,"summary":"The image shows a young man with glasses, a mustache, and a goatee, wearing a black hoodie. He is looking up slightly, with a drop ceiling featuring water stains and ventilation grates visible in the background."}
+
+[Device 1] 2025-11-22T19:55:27.366Z - {"peopleCount":2,"summary":"A young man wearing glasses and a 'Western' hoodie is in the foreground, with another person partially visible in the blurry background. The setting appears to be an indoor room with bright windows and ceiling vents."}
+
+[Device 1] 2025-11-22T19:55:52.721Z - {"peopleCount":2,"summary":"The image features a person wearing a 'WESTERN UNIVERSITY' hoodie, partially obscured by a hand in the foreground. Another person is visible as a silhouette in the background on the left, near a bright window."}
+
+[Device 1] 2025-11-22T19:55:51.830Z - {"peopleCount":2,"summary":"The image shows an indoor setting, likely a classroom, with a hand partially obscuring the view. Two individuals are visible, one wearing a 'Western University' hoodie and another silhouetted against a bright window in the background."}
+
+[Device 1] 2025-11-22T19:55:53.325Z - {"peopleCount":2,"summary":"The image features a person wearing a 'Western University' hoodie, with a hand obstructing part of the foreground. Another individual is visible in the bright background as a silhouette."}
+
+[Device 1] 2025-11-22T19:56:26.563Z - {"peopleCount":3,"summary":"The image shows a person wearing glasses and a 'Western University' hoodie in the foreground, with two other individuals visible behind them, all appearing to be in a computer lab or classroom."}
+
+[Device 1] 2025-11-22T19:56:32.482Z - {"peopleCount":3,"summary":"Three individuals are present in what appears to be a computer lab or classroom. The person in the foreground wears a Western University hoodie and glasses, while two others are visible working at computers in the background."}
+
+[Device 2] 2025-11-22T19:56:38.072Z - {"peopleCount":2,"summary":"The image features two individuals in an indoor room, possibly a classroom or lab. A young man with glasses and a black hoodie is prominent in the foreground, looking directly at the camera with his mouth slightly open, while another person is partially visible to his left."}
+
+[Device 1] 2025-11-22T19:57:19.701Z - {"peopleCount":2,"summary":"A young man wearing glasses and a 'Western University' hoodie takes a selfie indoors. Another person is visible in the background, silhouetted against a bright window while seated at a desk."}
+
+[Device 1] 2025-11-22T19:57:49.256Z - {"peopleCount":1,"summary":"The image shows a young man wearing glasses and a black hoodie with 'WESTERN UNIVER' visible on it. He appears to be indoors with a ceiling and light fixtures visible above."}
+
+[Device 2] 2025-11-22T19:57:55.305Z - {"peopleCount":3,"summary":"A young man with dark hair, glasses, and a black hoodie is centered, appearing to be in a classroom or lab setting. Two other individuals are partially visible in the background."}
+
+[Device 1] 2025-11-22T19:58:26.360Z - {"peopleCount":1,"summary":"The image features a young man wearing glasses and a 'Western University' hoodie, looking slightly down. He is indoors, with a window and ceiling fixtures visible in the background."}
+
+[Device 1] 2025-11-22T19:58:43.871Z - {"peopleCount":1,"summary":"The image features a young man with dark hair and glasses, wearing a black hoodie with 'WESTERN UNIVERSITY' and a horse logo printed in purple and white. He is indoors, with a bright window and ceiling fixtures visible in the background."}
+
+[Device 3] 2025-11-22T19:58:50.962Z - {"peopleCount":2,"summary":"The image displays a brightly lit computer lab or classroom equipped with multiple desks, computer monitors, and office chairs. The room has a tiled ceiling, a wall clock, and large windows on the right side."}
+
+[Device 3] 2025-11-22T19:58:56.622Z - {"peopleCount":2,"summary":"The image depicts a brightly lit computer lab or classroom, featuring multiple desks equipped with monitors, keyboards, and office chairs. Natural light streams in from large windows on the right side of the room."}
+
+[Device 3] 2025-11-22T19:59:04.297Z - {"peopleCount":1,"summary":"The image displays a computer lab or classroom featuring multiple workstations with monitors, keyboards, and office chairs. Natural light enters through large windows on the right, and a wall clock along with a 'no food or drinks' sign are visible on the far wall."}
+
+[Device 4] 2025-11-22T19:59:05.259Z - {"peopleCount":2,"summary":"A young man with glasses and a mustache faces the camera in the foreground, while another person is partially visible sitting in the background of what appears to be a computer lab."}
+
+[Device 4] 2025-11-22T19:59:08.225Z - {"peopleCount":2,"summary":"A young man wearing glasses and a dark hoodie is in the foreground, facing the camera. In the background, another person is seated in what appears to be a computer lab setting with monitors on desks."}
+
+[Device 3] 2025-11-22T19:59:06.995Z - {"peopleCount":2,"summary":"The image depicts a brightly lit computer lab or classroom equipped with multiple workstations, each featuring a monitor, keyboard, and an office chair. Two individuals are partially visible at different desks within the room."}
+
+[Device 3] 2025-11-22T19:59:15.659Z - {"peopleCount":2,"summary":"The image shows a computer lab or classroom with multiple desks, monitors, and chairs. Two individuals are partially visible: one holding a phone in the foreground and another seated at a desk under one of the monitors."}
+
+[Device 4] 2025-11-22T19:59:32.117Z - {"peopleCount":2,"summary":"The image features a young man with glasses and a black hoodie in the foreground, looking at the camera. Another person is partially visible in the background of what appears to be a computer lab or classroom setting."}
+
+[Device 4] 2025-11-22T19:59:33.754Z - {"peopleCount":2,"summary":"Two young men are visible in what appears to be a classroom or computer lab. One man in glasses and a black hoodie is in the foreground, while another in sunglasses sits at a desk in the background."}
+
+[Device 3] 2025-11-22T19:59:33.089Z - {"peopleCount":0,"summary":"The image depicts an empty computer lab or classroom equipped with multiple workstations, each featuring a monitor, keyboard, and office chair. Overhead, the room has a tiled ceiling with air conditioning units and a wall clock."}
+
+[Device 3] 2025-11-22T20:01:05.180Z - {"peopleCount":2,"summary":"The image shows a computer lab or classroom with multiple desks, monitors, and chairs. Two people are present, one in the foreground with their back to the camera, and another partially visible sitting at a desk further back."}
+
+[Device 3] 2025-11-22T20:01:15.532Z - {"peopleCount":2,"summary":"The image depicts a brightly lit computer lab or classroom with multiple computer workstations and chairs. Two individuals are visible: one in the foreground facing away, and another seated further back at a desk."}
+
+[Device 3] 2025-11-22T20:01:16.447Z - {"peopleCount":2,"summary":"The image captures a computer lab with multiple workstations and office chairs. Two people are present, one in the foreground with their back to the camera, and another partially visible further back at a desk."}
+
+[Device 3] 2025-11-22T20:01:18.761Z - {"peopleCount":2,"summary":"The image depicts a computer lab or classroom with multiple desks, monitors, and chairs. Two individuals are present, with one seen from behind in the foreground and another partially visible further into the room."}
+
+[Device 4] 2025-11-22T20:01:22.531Z - {"peopleCount":1,"summary":"A young man with glasses and a mustache is looking at the camera from what appears to be a computer lab or classroom setting."}
+
+[Device 3] 2025-11-22T20:01:35.109Z - {"peopleCount":2,"summary":"The image shows a computer lab equipped with multiple workstations. Two individuals are present, with one in the foreground viewed from behind, and another seated further back."}
+
+[Device 3] 2025-11-22T20:01:39.906Z - {"peopleCount":2,"summary":"The image depicts a bright computer lab featuring several workstations, each equipped with a computer, monitor, and an office chair. Two individuals are visible, seated at different workstations."}
+
+[Device 3] 2025-11-22T20:01:40.795Z - {"peopleCount":3,"summary":"The image captures an indoor computer lab or classroom with multiple desks and monitors. A person with curly hair, wearing a hoodie, is prominent in the foreground, holding a phone, while at least two other individuals are partially visible in the background."}
+
+[Device 1] 2025-11-22T20:08:36.378Z - {"peopleCount":1,"summary":"The image features a young man with dark hair and glasses, wearing a black hoodie with 'Western University' printed on it. He is indoors, with bright windows visible in the background."}
+
+[Device 1] 2025-11-22T20:08:38.888Z - {"peopleCount":1,"summary":"The image shows a young man wearing glasses and a black 'Western University' hoodie, seated indoors with a brightly lit window in the background."}
+
+[Device 2] 2025-11-22T20:08:43.703Z - {"peopleCount":2,"summary":"The image features a young man with glasses and dark hair, wearing a black hoodie, looking towards the camera. In the background, another person is seen from behind, seated at a computer desk in what appears to be a computer lab or classroom."}
+
+[Device 1] 2025-11-22T20:09:07.107Z - {"peopleCount":3,"summary":"A young man wearing glasses and a 'Western University' hoodie is in the foreground, seemingly speaking, while another person is out of focus in the background and a third individual is partially visible at the bottom right."}
+
+[Device 2] 2025-11-22T20:09:14.902Z - {"peopleCount":3,"summary":"The image captures three individuals in what appears to be a classroom or computer lab with white walls and ceiling vents. The person in the foreground wears glasses and a black hoodie, while two others are partially visible behind them."}
+
