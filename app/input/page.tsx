@@ -86,15 +86,43 @@ export default function Input() {
         return;
       }
 
+      if (typeof navigator === "undefined") {
+        setError(
+          "Camera/mic not available in this browser. Try HTTPS or a supported browser."
+        );
+        return;
+      }
+
+      const getUserMedia =
+        (navigator.mediaDevices &&
+          navigator.mediaDevices.getUserMedia?.bind(navigator.mediaDevices)) ||
+        (navigator as any).getUserMedia?.bind(navigator) ||
+        (navigator as any).webkitGetUserMedia?.bind(navigator) ||
+        (navigator as any).mozGetUserMedia?.bind(navigator) ||
+        (navigator as any).msGetUserMedia?.bind(navigator);
+
+      if (!getUserMedia) {
+        setError(
+          "Camera/mic not available in this browser. Try HTTPS or a supported browser."
+        );
+        return;
+      }
+
       try {
         setError(null);
-        const stream = await navigator.mediaDevices.getUserMedia({
-          video: true,
-          audio: true,
+        const stream = await new Promise<MediaStream>((resolve, reject) => {
+          const result = getUserMedia(
+            { video: true, audio: true },
+          );
+
+          // Support promise-based implementations
+          if (result && typeof (result as Promise<MediaStream>).then === "function") {
+            (result as Promise<MediaStream>).then(resolve).catch(reject);
+          }
         });
 
         streamRef.current = stream;
-        
+
         if (videoRef.current) {
           videoRef.current.srcObject = stream;
           await videoRef.current.play();
@@ -165,7 +193,7 @@ export default function Input() {
     <div className="min-h-screen p-8">
       <div className="max-w-4xl mx-auto">
         <h1 className="text-2xl mb-6 text-gray-800">Input</h1>
-        
+
         <div className="mb-4 flex gap-4 items-center">
           <button
             onClick={toggleCamera}
