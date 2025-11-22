@@ -151,7 +151,7 @@ export default function Output() {
             pc.close();
             peerConnectionsRef.current.delete(inputId);
           }
-          
+
           // Create a new peer connection
           pc = new RTCPeerConnection({
             iceServers: [{ urls: "stun:stun.l.google.com:19302" }],
@@ -899,9 +899,8 @@ export default function Output() {
                       }}
                     ></div>
                   </div>
-                  <span className="text-sm font-medium px-3 py-1 rounded-lg backdrop-blur-md"
+                  <span className="text-sm font-medium px-3 py-1 rounded-lg backdrop-blur-md accent-gradient"
                     style={{
-                      color: 'var(--accent)',
                       background: 'rgba(0, 0, 0, 0.4)',
                     }}>
                     Switching cameras...
@@ -964,6 +963,9 @@ export default function Output() {
           >
             <div className="mb-4">
               <h1 className="text-2xl font-medium" style={{ color: 'var(--foreground)' }}>Output</h1>
+              <div className="text-sm opacity-70 mt-1" style={{ color: 'var(--foreground)' }}>
+                Nathan, Daimen, Aaron and Abdullah
+              </div>
             </div>
 
             <div className="mb-4">
@@ -1038,7 +1040,7 @@ export default function Output() {
             </h2>
             {currentPeopleCount !== null ? (
               <div className="mb-4">
-                <div className="text-5xl font-bold mb-1" style={{ color: 'var(--accent)' }}>{currentPeopleCount}</div>
+                <div className="text-5xl font-bold mb-1 accent-gradient">{currentPeopleCount}</div>
                 <div className="text-sm opacity-70" style={{ color: 'var(--foreground)' }}>{currentPeopleCount === 1 ? 'person' : 'people'}</div>
               </div>
             ) : (
@@ -1074,7 +1076,7 @@ export default function Output() {
                       borderLeft: `3px solid var(--accent)`,
                     }}>
                     <div className="flex justify-between items-start gap-2 mb-1">
-                      <span className="font-medium" style={{ color: 'var(--accent)' }}>
+                      <span className="font-medium accent-gradient">
                         Camera {entry.cameraId}
                       </span>
                       <span className="opacity-60" style={{ color: 'var(--foreground)' }}>

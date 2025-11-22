@@ -161,7 +161,89 @@ button, input, select, textarea {
 }
 
 .gradient-letter {
+  /* Ensure the animated background gradient is clipped to the text
+     and the text itself is transparent so the gradient shows through.
+     This helps keep the same gradient appearance in all themes/browsers. */
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  -webkit-text-fill-color: transparent;
+  display: inline-block;
   animation: gradientCycle 4s ease-in-out infinite;
+}
+
+/* Flamboyant enhancements: neon glow, pulsing, floating, and subtle flicker */
+.flamboyant-letter {
+  display: inline-block;
+  transform-origin: center;
+  /* Combine the gradient cycle with additional motion */
+  animation: gradientCycle 4s ease-in-out infinite, flamboyantPulse 3.6s ease-in-out infinite, flamboyantFloat 6s ease-in-out infinite, neonFlicker 8s linear infinite;
+  -webkit-text-stroke: 0.8px rgba(255,255,255,0.04);
+  /* Use mix-blend in dark mode for neon pop; overridden for light/purple theme below */
+  mix-blend-mode: screen;
+  /* Layered neon glows for depth (dark theme defaults) */
+  text-shadow:
+    0 0 6px rgba(255,255,255,0.06),
+    0 0 12px rgba(0,245,255,0.18),
+    0 0 22px rgba(74,158,255,0.14),
+    0 0 36px rgba(255,60,166,0.08);
+  filter: drop-shadow(0 16px 48px rgba(74,158,255,0.09));
+}
+
+/* Light/purple theme adjustments: avoid 'screen' blend which can wash out text on light backgrounds. */
+[data-theme="purple"] .flamboyant-letter,
+[data-theme="purple"] .gradient-letter {
+  mix-blend-mode: normal !important;
+  /* Softer purple glow tuned for light background */
+  text-shadow:
+    0 0 4px rgba(76,29,149,0.14),
+    0 0 10px rgba(168,119,230,0.10);
+  filter: none;
+}
+
+@keyframes flamboyantPulse {
+  0% { transform: scale(1) }
+  50% { transform: scale(1.08) }
+  100% { transform: scale(1) }
+}
+
+@keyframes flamboyantFloat {
+  0% { transform: translateY(0px) }
+  50% { transform: translateY(-8px) }
+  100% { transform: translateY(0px) }
+}
+
+@keyframes neonFlicker {
+  0%, 100% { opacity: 1 }
+  10% { opacity: 0.98 }
+  11% { opacity: 1 }
+  30% { opacity: 0.97 }
+  32% { opacity: 1 }
+  60% { opacity: 0.99 }
+  61% { opacity: 1 }
+}
+
+/* Utility to make accent-colored text render as an animated gradient
+   (works across themes). Add `accent-gradient` to any text element. */
+.accent-gradient {
+  display: inline-block;
+  background: linear-gradient(135deg, var(--gradient-1), var(--gradient-2), var(--gradient-3));
+  background-size: 200% 200%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  -webkit-text-fill-color: transparent;
+  animation: gradientCycle 4s ease-in-out infinite;
+  text-shadow: 0 0 14px rgba(0,0,0,0.04);
+}
+
+/* Keep a subtle fallback when gradients are not supported */
+@supports not ((-webkit-background-clip: text) or (background-clip: text)) {
+  .accent-gradient {
+    color: var(--accent);
+    background: none;
+    -webkit-text-fill-color: initial;
+  }
 }
 
 /* Camera transition animations */
@@ -247,5 +329,68 @@ button, input, select, textarea {
 
 .screen-transitioning-in {
   animation: screenFadeIn 0.3s ease-in-out forwards;
+}
+
+/* Animated, theme-aware background for pages that want extra pizazz.
+   Use the `animated-bg` class on a container to get a shifting gradient
+   and soft floating radial blobs that pick up theme gradients. */
+.animated-bg {
+  position: relative;
+  background: var(--background);
+  overflow: hidden;
+}
+
+.animated-bg::before {
+  /* Large shifting linear gradient layer */
+  content: '';
+  position: absolute;
+  inset: -20%;
+  background: linear-gradient(120deg, var(--gradient-1), var(--gradient-2), var(--gradient-3), var(--gradient-4));
+  background-size: 300% 300%;
+  animation: bgShift 16s ease-in-out infinite;
+  mix-blend-mode: screen;
+  opacity: 0.14;
+  pointer-events: none;
+  z-index: -2;
+}
+
+.animated-bg::after {
+  /* Soft floating radial blobs that pulse and drift */
+  content: '';
+  position: absolute;
+  inset: -10%;
+  background-image:
+    radial-gradient(circle at 15% 20%, rgba(255,255,255,0.06) 0 8%, transparent 28%),
+    radial-gradient(circle at 80% 75%, rgba(0,0,0,0.05) 0 12%, transparent 36%),
+    radial-gradient(circle at 65% 25%, rgba(255,60,166,0.06) 0 6%, transparent 22%),
+    radial-gradient(circle at 30% 80%, rgba(0,245,255,0.05) 0 10%, transparent 30%);
+  animation: blobMove 20s ease-in-out infinite;
+  mix-blend-mode: overlay;
+  opacity: 0.9;
+  pointer-events: none;
+  z-index: -3;
+}
+
+@keyframes bgShift {
+  0% { background-position: 0% 50%; }
+  50% { background-position: 100% 50%; }
+  100% { background-position: 0% 50%; }
+}
+
+@keyframes blobMove {
+  0% { transform: translateY(0) scale(1); }
+  25% { transform: translateY(-6px) scale(1.02); }
+  50% { transform: translateY(-12px) scale(1.04); }
+  75% { transform: translateY(-6px) scale(1.02); }
+  100% { transform: translateY(0) scale(1); }
+}
+
+/* Reduce motion accessibility respect: if users prefer reduced motion, disable the heavy animations */
+@media (prefers-reduced-motion: reduce) {
+  .animated-bg::before,
+  .animated-bg::after {
+    animation: none;
+    background-size: 100% 100%;
+  }
 }
 

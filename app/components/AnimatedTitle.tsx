@@ -26,7 +26,7 @@ export default function AnimatedTitle() {
       // Small delay to ensure DOM is updated
       setTimeout(updateTheme, 10);
     });
-    
+
     if (typeof window !== "undefined") {
       observer.observe(document.documentElement, {
         attributes: true,
@@ -38,7 +38,7 @@ export default function AnimatedTitle() {
     const handleStorageChange = () => {
       updateTheme();
     };
-    
+
     window.addEventListener("storage", handleStorageChange);
 
     return () => {
@@ -51,11 +51,12 @@ export default function AnimatedTitle() {
   const letters = word.split("");
 
   // Theme colors - more vibrant gradients
+  // More flamboyant neon palette for dark mode (adds cyan/magenta for pop)
   const darkThemeColors = [
+    "#00f5ff", // Neon Cyan
     "#4a9eff", // Blue
     "#5aaeff", // Light Blue
-    "#6bb5ff", // Lighter Blue
-    "#7bc0ff", // Even Lighter Blue
+    "#ff3ca6", // Neon Magenta
     "#8cc5ff", // Lightest Blue
   ];
 
@@ -75,11 +76,11 @@ export default function AnimatedTitle() {
         {letters.map((letter, index) => {
           const colorIndex = index % colors.length;
           const nextColorIndex = (index + 1) % colors.length;
-          
+
           return (
             <span
               key={`${theme}-${index}`}
-              className="inline-block gradient-letter"
+              className="inline-block gradient-letter flamboyant-letter"
               style={{
                 background: `linear-gradient(135deg, ${colors[colorIndex]}, ${colors[nextColorIndex]}, ${colors[(colorIndex + 2) % colors.length]})`,
                 backgroundSize: "200% 200%",
@@ -89,7 +90,7 @@ export default function AnimatedTitle() {
                 animation: `gradientCycle 4s ease-in-out infinite`,
                 animationDelay: `${index * 0.15}s`,
                 textShadow: `0 0 30px ${colors[colorIndex]}40`,
-                transition: "background 0.5s ease, text-shadow 0.5s ease",
+                transition: "background 0.5s ease, text-shadow 0.5s ease, transform 0.3s ease",
               }}
             >
               {letter === " " ? "\u00A0" : letter}

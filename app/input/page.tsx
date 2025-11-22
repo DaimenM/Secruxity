@@ -84,7 +84,7 @@ export default function Input() {
             inputId: currentInputId,
             wsReady: wsRef.current?.readyState === WebSocket.OPEN
           });
-          
+
           if (isStreamingRef.current && streamRef.current && currentInputId && wsRef.current?.readyState === WebSocket.OPEN) {
             console.log("Creating new peer connection for reconnection...");
             // Close existing peer connection if it exists (output refreshed, need new connection)
@@ -358,7 +358,12 @@ export default function Input() {
     <div className="min-h-screen p-8 relative overflow-hidden" style={{ background: 'var(--background)' }}>
       <div className="max-w-4xl mx-auto">
         <div className="flex items-center justify-between mb-6">
-          <h1 className="text-2xl font-medium" style={{ color: 'var(--foreground)' }}>Input</h1>
+          <div>
+            <h1 className="text-2xl font-medium" style={{ color: 'var(--foreground)' }}>Input</h1>
+            <div className="text-sm opacity-70 mt-1" style={{ color: 'var(--foreground)' }}>
+              Nathan, Daimen, Aaron and Abdullah
+            </div>
+          </div>
           <Link href="/">
             <button className="glass-button px-4 py-2 rounded-lg text-sm">Back</button>
           </Link>
