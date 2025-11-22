@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useRef, useEffect } from "react";
+import { useState, useRef, useEffect, useCallback } from "react";
 
 // Get WebSocket URL from environment or auto-detect
 function getWebSocketURL(): string {
@@ -31,9 +31,13 @@ export default function Output() {
   const [error, setError] = useState<string | null>(null);
   const [needsUserInteraction, setNeedsUserInteraction] = useState(false);
   const [hasStream, setHasStream] = useState(false);
+  const [lastCaptureTime, setLastCaptureTime] = useState<string | null>(null);
+  const [captureCount, setCaptureCount] = useState(0);
   const videoRef = useRef<HTMLVideoElement>(null);
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const peerConnectionRef = useRef<RTCPeerConnection | null>(null);
   const wsRef = useRef<WebSocket | null>(null);
+  const captureIntervalRef = useRef<NodeJS.Timeout | null>(null);
 
   useEffect(() => {
     // Warn if on HTTPS but no explicit WebSocket URL is set
@@ -78,6 +82,9 @@ export default function Output() {
                   console.error("Error playing video:", err);
                   setNeedsUserInteraction(true);
                 });
+                
+                // Start capturing frames every minute once stream is active
+                startCaptureInterval();
               }
             };
 
@@ -130,6 +137,8 @@ export default function Output() {
     ws.onclose = () => {
       console.log("Disconnected from signaling server");
       setIsConnected(false);
+      setHasStream(false);
+      stopCaptureInterval();
       if (peerConnectionRef.current) {
         peerConnectionRef.current.close();
         peerConnectionRef.current = null;
@@ -144,6 +153,142 @@ export default function Output() {
       if (peerConnectionRef.current) {
         peerConnectionRef.current.close();
       }
+      // Cleanup capture interval
+      if (captureIntervalRef.current) {
+        clearInterval(captureIntervalRef.current);
+      }
+    };
+  }, []);
+
+  // Function to capture frame from video
+  const captureFrame = useCallback(async () => {
+    if (!videoRef.current) {
+      console.log("No video element");
+      return;
+    }
+
+    const video = videoRef.current;
+    
+    // Check if video is ready (more lenient check - don't require hasStream state)
+    if (!video.srcObject || video.readyState < 2 || video.videoWidth === 0 || video.videoHeight === 0) {
+      console.log("Video not ready for capture", {
+        hasSrcObject: !!video.srcObject,
+        readyState: video.readyState,
+        dimensions: `${video.videoWidth}x${video.videoHeight}`
+      });
+      return;
+    }
+
+    // Create canvas if it doesn't exist
+    if (!canvasRef.current) {
+      canvasRef.current = document.createElement('canvas');
+    }
+    
+    const canvas = canvasRef.current;
+    canvas.width = video.videoWidth;
+    canvas.height = video.videoHeight;
+    
+    const ctx = canvas.getContext('2d');
+    if (!ctx) {
+      console.error("Failed to get canvas context");
+      return;
+    }
+
+    // Draw video frame to canvas
+    ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+
+    // Convert canvas to base64 image
+    const imageData = canvas.toDataURL('image/png');
+
+    // Send to API route
+    try {
+      const formData = new FormData();
+      formData.append('image', imageData);
+
+      const response = await fetch('/api/capture', {
+        method: 'POST',
+        body: formData,
+      });
+
+      if (response.ok) {
+        const result = await response.json();
+        const timestamp = new Date().toLocaleString();
+        setLastCaptureTime(timestamp);
+        setCaptureCount(prev => prev + 1);
+        console.log(`✅ Capture saved: ${result.filename} at ${timestamp}`);
+      } else {
+        const errorText = await response.text();
+        console.error('❌ Failed to save capture:', response.status, errorText);
+      }
+    } catch (err) {
+      console.error('❌ Error capturing frame:', err);
+    }
+  }, []);
+
+  // Start capture interval (every 5 seconds for testing)
+  const startCaptureInterval = useCallback(() => {
+    // Clear any existing interval
+    if (captureIntervalRef.current) {
+      clearInterval(captureIntervalRef.current);
+    }
+
+    // Capture immediately on stream start
+    captureFrame();
+
+    // Then capture every 5 seconds (for testing)
+    captureIntervalRef.current = setInterval(() => {
+      captureFrame();
+    }, 5000); // 5000ms = 5 seconds
+
+    console.log("Started automatic capture every 5 seconds");
+  }, [captureFrame]);
+
+  // Stop capture interval
+  const stopCaptureInterval = () => {
+    if (captureIntervalRef.current) {
+      clearInterval(captureIntervalRef.current);
+      captureIntervalRef.current = null;
+      console.log("Stopped automatic capture");
+    }
+  };
+
+  // Monitor video element for stream (fallback if WebSocket fails but video still works)
+  useEffect(() => {
+    const checkVideoStream = () => {
+      if (videoRef.current) {
+        const video = videoRef.current;
+        const hasVideoStream = video.srcObject !== null && 
+                              video.readyState >= 2 && 
+                              video.videoWidth > 0 && 
+                              video.videoHeight > 0;
+        
+        if (hasVideoStream && !hasStream) {
+          console.log("Detected video stream (fallback detection)");
+          setHasStream(true);
+          // Start capture if not already started
+          if (!captureIntervalRef.current) {
+            startCaptureInterval();
+          }
+        } else if (!hasVideoStream && hasStream) {
+          setHasStream(false);
+          stopCaptureInterval();
+        }
+      }
+    };
+
+    // Check immediately and then periodically
+    checkVideoStream();
+    const interval = setInterval(checkVideoStream, 1000); // Check every second
+
+    return () => {
+      clearInterval(interval);
+    };
+  }, [hasStream, startCaptureInterval]);
+
+  // Cleanup on unmount
+  useEffect(() => {
+    return () => {
+      stopCaptureInterval();
     };
   }, []);
 
@@ -163,12 +308,22 @@ export default function Output() {
       <div className="max-w-4xl mx-auto">
         <h1 className="text-2xl mb-6 font-medium" style={{ color: 'var(--foreground)' }}>Output</h1>
         
-        <div className="mb-4">
+        <div className="mb-4 flex gap-4 items-center flex-wrap">
           <span className={`text-sm font-medium px-3 py-1.5 rounded-lg glass ${isConnected ? 'text-[#10b981]' : 'text-[#ef4444]'}`}>
             {isConnected 
               ? (hasStream ? "Connected - Stream active" : "Connected - Waiting for stream...")
               : "Disconnected"}
           </span>
+          {videoRef.current?.srcObject && (
+            <span className="text-sm font-medium px-3 py-1.5 rounded-lg glass text-blue-400">
+              📸 Auto-capture: {captureCount} saved
+            </span>
+          )}
+          {lastCaptureTime && (
+            <span className="text-xs px-2 py-1 rounded glass opacity-70">
+              Last: {lastCaptureTime}
+            </span>
+          )}
         </div>
 
         {error && (
