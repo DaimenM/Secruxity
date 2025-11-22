@@ -20,7 +20,7 @@ function getLocalIP() {
 const localIP = getLocalIP();
 
 const clients = {
-  input: null,
+  inputs: [], // Array to support multiple inputs
   output: null,
 };
 
@@ -33,28 +33,52 @@ wss.on('connection', (ws) => {
       
       if (data.type === 'register') {
         if (data.role === 'input') {
-          clients.input = ws;
-          console.log('Input device registered');
+          // Add input client with unique ID
+          const inputId = data.inputId || `input-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
+          clients.inputs.push({ id: inputId, ws: ws });
+          console.log(`Input device registered: ${inputId} (Total: ${clients.inputs.length})`);
+          
+          // Send confirmation with ID
+          ws.send(JSON.stringify({ type: 'registered', inputId: inputId }));
+          
+          // Notify output about new input
+          if (clients.output && clients.output.readyState === WebSocket.OPEN) {
+            clients.output.send(JSON.stringify({ 
+              type: 'input-list-update', 
+              inputs: clients.inputs.map(inp => ({ id: inp.id }))
+            }));
+          }
         } else if (data.role === 'output') {
           clients.output = ws;
           console.log('Output device registered');
+          
+          // Send current input list to output
+          ws.send(JSON.stringify({ 
+            type: 'input-list-update', 
+            inputs: clients.inputs.map(inp => ({ id: inp.id }))
+          }));
         }
       } else if (data.type === 'offer') {
-        // Forward offer from input to output
+        // Forward offer from input to output (include inputId)
         if (clients.output && clients.output.readyState === WebSocket.OPEN) {
           clients.output.send(JSON.stringify(data));
         }
       } else if (data.type === 'answer') {
-        // Forward answer from output to input
-        if (clients.input && clients.input.readyState === WebSocket.OPEN) {
-          clients.input.send(JSON.stringify(data));
+        // Forward answer from output to specific input
+        const inputClient = clients.inputs.find(inp => inp.id === data.inputId);
+        if (inputClient && inputClient.ws.readyState === WebSocket.OPEN) {
+          inputClient.ws.send(JSON.stringify(data));
         }
       } else if (data.type === 'ice-candidate') {
         // Forward ICE candidate
         if (data.role === 'input' && clients.output && clients.output.readyState === WebSocket.OPEN) {
           clients.output.send(JSON.stringify(data));
-        } else if (data.role === 'output' && clients.input && clients.input.readyState === WebSocket.OPEN) {
-          clients.input.send(JSON.stringify(data));
+        } else if (data.role === 'output') {
+          // Forward to specific input
+          const inputClient = clients.inputs.find(inp => inp.id === data.inputId);
+          if (inputClient && inputClient.ws.readyState === WebSocket.OPEN) {
+            inputClient.ws.send(JSON.stringify(data));
+          }
         }
       }
     } catch (error) {
@@ -64,8 +88,20 @@ wss.on('connection', (ws) => {
 
   ws.on('close', () => {
     console.log('Client disconnected');
-    if (clients.input === ws) {
-      clients.input = null;
+    // Remove input from array
+    const inputIndex = clients.inputs.findIndex(inp => inp.ws === ws);
+    if (inputIndex !== -1) {
+      const removedInput = clients.inputs[inputIndex];
+      clients.inputs.splice(inputIndex, 1);
+      console.log(`Input device removed: ${removedInput.id} (Remaining: ${clients.inputs.length})`);
+      
+      // Notify output about removed input
+      if (clients.output && clients.output.readyState === WebSocket.OPEN) {
+        clients.output.send(JSON.stringify({ 
+          type: 'input-list-update', 
+          inputs: clients.inputs.map(inp => ({ id: inp.id }))
+        }));
+      }
     }
     if (clients.output === ws) {
       clients.output = null;
