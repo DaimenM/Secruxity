@@ -21,6 +21,13 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    // Get device number from form data
+    const deviceNumber = formData.get('deviceNumber') as string;
+    const deviceNum = deviceNumber ? parseInt(deviceNumber, 10) : 1;
+    
+    // Ensure device number is between 1 and 4
+    const validDeviceNum = Math.max(1, Math.min(4, deviceNum));
+    
     // Extract base64 data (remove data:image/png;base64, prefix if present)
     const base64Data = imageData.includes(',') 
       ? imageData.split(',')[1] 
@@ -33,14 +40,14 @@ export async function POST(request: NextRequest) {
     
     // Get the project root directory
     const projectRoot = process.cwd();
-    const geminiCapturesDir = join(projectRoot, 'gemini-captures');
+    const deviceCapturesDir = join(projectRoot, `device${validDeviceNum}_captures`);
     
-    // Ensure gemini-captures directory exists
-    if (!existsSync(geminiCapturesDir)) {
-      await mkdir(geminiCapturesDir, { recursive: true });
+    // Ensure device captures directory exists
+    if (!existsSync(deviceCapturesDir)) {
+      await mkdir(deviceCapturesDir, { recursive: true });
     }
     
-    const filePath = join(geminiCapturesDir, filename);
+    const filePath = join(deviceCapturesDir, filename);
     
     // Convert base64 to buffer and save image
     const buffer = Buffer.from(base64Data, 'base64');
@@ -119,19 +126,19 @@ export async function POST(request: NextRequest) {
       summary = responseText;
     }
 
-    // Format timestamp for summary
+    // Format timestamp for summary with device number
     const summaryTimestamp = timestamp.toISOString();
-    const summaryLine = `${summaryTimestamp} - ${JSON.stringify({ peopleCount, summary })}\n\n`;
+    const summaryLine = `[Device ${validDeviceNum}] ${summaryTimestamp} - ${JSON.stringify({ peopleCount, summary })}\n\n`;
 
     // Append to gemini-summary.txt in the root directory
     const summaryPath = join(projectRoot, 'gemini-summary.txt');
-    console.log(`📝 Writing summary to: ${summaryPath}`);
+    console.log(`📝 Writing summary to: ${summaryPath} (Device ${validDeviceNum})`);
     console.log(`📝 Project root: ${projectRoot}`);
     
     // Create file if it doesn't exist, or append if it does
     try {
       await appendFile(summaryPath, summaryLine, 'utf-8');
-      console.log(`✅ Summary written successfully to ${summaryPath}`);
+      console.log(`✅ Summary written successfully to ${summaryPath} for Device ${validDeviceNum}`);
       
       // Verify file was written
       const fs = require('fs');
@@ -152,7 +159,8 @@ export async function POST(request: NextRequest) {
       path: filePath,
       peopleCount,
       summary,
-      timestamp: summaryTimestamp
+      timestamp: summaryTimestamp,
+      deviceNumber: validDeviceNum
     });
   } catch (error) {
     console.error('❌ Error processing with Gemini:', error);

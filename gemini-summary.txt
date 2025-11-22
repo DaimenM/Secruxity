@@ -83,3 +83,13 @@
 
 2025-11-22T19:32:04.403Z - {"peopleCount":0,"summary":"The image displays a dark, subtly textured, monochromatic surface, transitioning from a slightly lighter dark grey/green at the top to a darker navy/black at the bottom."}
 
+[Device 1] 2025-11-22T19:42:46.652Z - {"peopleCount":0,"summary":"The image captures a view of a room, likely from a high angle, showcasing a white tiled ceiling and two wall-mounted HVAC units. In the foreground, a blurred object, possibly a screen and a drink, is visible, along with a partial view of a surface and a chair in the bottom right."}
+
+[Device 1] 2025-11-22T19:42:52.821Z - {"peopleCount":0,"summary":"The image captures an upward view of a white acoustic tile ceiling, featuring two wall-mounted HVAC units. A visible water stain is present on one of the ceiling tiles in the lower right."}
+
+[Device 2] 2025-11-22T19:42:57.717Z - {"peopleCount":1,"summary":"The image shows a partial view of a person wearing a black beanie and headphones, looking up at a white grid ceiling. Several ceiling tiles exhibit prominent water damage stains."}
+
+[Device 1] 2025-11-22T19:43:04.312Z - {"peopleCount":0,"summary":"The image shows a suspended ceiling with multiple air conditioning or ventilation units mounted on the wall and ceiling. There is also a partial view of a screen and a cylindrical object at the top, and a noticeable brown stain on one of the ceiling tiles."}
+
+[Device 2] 2025-11-22T19:43:07.194Z - {"peopleCount":1,"summary":"The image shows a partial view of a person looking up at a white drop ceiling. The ceiling has several vent grilles and visible water damage stains on one of the tiles."}
+
