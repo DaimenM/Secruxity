@@ -106,6 +106,7 @@ button, input, select, textarea {
     background: var(--button-bg);
   backdrop-filter: blur(20px) saturate(180%);
   -webkit-backdrop-filter: blur(20px) saturate(180%);
+  opacity: 0.7;
   z-index: -1;
 }
 
@@ -393,4 +394,5 @@ button, input, select, textarea {
     background-size: 100% 100%;
   }
 }
+
 

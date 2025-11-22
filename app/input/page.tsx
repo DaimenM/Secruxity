@@ -145,8 +145,8 @@ export default function Input() {
       }
     };
 
-    ws.onerror = (error) => {
-      console.error("WebSocket error:", error);
+    ws.onerror = (event) => {
+      console.error("WebSocket error:", event);
       // Suppress persistent error message in UI; keep console logging for debugging
       // setError("Failed to connect to signaling server");
     };
@@ -355,14 +355,11 @@ export default function Input() {
   }, []);
 
   return (
-    <div className="min-h-screen p-8 relative overflow-hidden" style={{ background: 'var(--background)' }}>
+    <div className="min-h-screen pt-4 px-8 pb-8 relative overflow-hidden" style={{ background: 'var(--background)' }}>
       <div className="max-w-4xl mx-auto">
         <div className="flex items-center justify-between mb-6">
           <div>
             <h1 className="text-2xl font-medium" style={{ color: 'var(--foreground)' }}>Input</h1>
-            <div className="text-sm opacity-70 mt-1" style={{ color: 'var(--foreground)' }}>
-              Nathan, Daimen, Aaron and Abdullah
-            </div>
           </div>
           <Link href="/">
             <button className="glass-button px-4 py-2 rounded-lg text-sm">Back</button>

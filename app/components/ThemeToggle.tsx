@@ -4,7 +4,7 @@ import { useState, useEffect } from "react";
 
 export default function ThemeToggle() {
   const [mounted, setMounted] = useState(false);
-  const [theme, setTheme] = useState<"dark" | "purple">("purple");
+  const [theme, setTheme] = useState<"dark" | "purple">("dark");
 
   useEffect(() => {
     setMounted(true);
@@ -17,7 +17,7 @@ export default function ThemeToggle() {
         } else {
           // Fallback to localStorage or default
           const savedTheme = localStorage.getItem("theme") as "dark" | "purple" | null;
-          setTheme(savedTheme || "purple");
+          setTheme(savedTheme || "dark");
         }
       }
     };

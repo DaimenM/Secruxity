@@ -19,7 +19,7 @@ export default function RootLayout({
       <body className="antialiased">
         <ThemeProvider>
           <MouseTrail />
-          <ThemeToggle />
+          {/* <ThemeToggle /> */}
           {children}
         </ThemeProvider>
       </body>

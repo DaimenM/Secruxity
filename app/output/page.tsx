@@ -818,16 +818,15 @@ export default function Output() {
   }, [inputs.length, currentInputIndex, switchToInput]);
 
   return (
-    <div className="min-h-screen p-8 relative overflow-hidden" style={{ background: 'var(--background)' }}>
+    <div className="min-h-screen pt-4 px-8 pb-8 relative overflow-hidden" style={{ background: 'var(--background)' }}>
       <div className="w-full flex justify-center">
         <div className="w-full max-w-[1400px] mx-auto">
-
-        <div className="flex items-center justify-between mb-4">
-          <div />
-          <Link href="/">
-            <button className="glass-button px-3 py-2 rounded-lg text-sm">Back</button>
-          </Link>
-        </div>
+          <div className="flex items-center justify-between mb-4">
+            <h1 className="text-2xl font-medium" style={{ color: 'var(--foreground)' }}>Output</h1>
+            <Link href="/">
+              <button className="glass-button px-3 py-2 rounded-lg text-sm">Back</button>
+            </Link>
+          </div>
 
         <div className="flex gap-4 items-start justify-center">
           <div
@@ -964,9 +963,6 @@ export default function Output() {
           >
             <div className="mb-4">
               <h1 className="text-2xl font-medium" style={{ color: 'var(--foreground)' }}>Output</h1>
-              <div className="text-sm opacity-70 mt-1" style={{ color: 'var(--foreground)' }}>
-                Nathan, Daimen, Aaron and Abdullah
-              </div>
             </div>
 
             <div className="mb-4">
@@ -1067,13 +1063,13 @@ export default function Output() {
             <div>
               <button
                 onClick={() => setShowHistory(!showHistory)}
-                className="w-full flex items-center justify-between text-sm font-medium mb-3 glass-button px-3 py-2 rounded-lg"
+                className="w-full flex items-center justify-center text-sm font-medium mb-3 glass-button px-3 py-2 rounded-lg relative"
                 style={{ color: 'var(--foreground)' }}
               >
-                <h3 className="text-sm font-medium mb-3" style={{ color: 'var(--foreground)' }}>
-              Analysis History {inputs.length > 0 && currentInputIndex < inputs.length ? `(Camera ${currentInputIndex + 1})` : ''}
-            </h3>
-                <span style={{ transform: showHistory ? 'rotate(180deg)' : 'rotate(0deg)', transition: 'transform 0.2s' }}>
+                <span className="text-sm font-medium" style={{ color: 'var(--foreground)' }}>
+                  Analysis History {inputs.length > 0 && currentInputIndex < inputs.length ? `(Camera ${currentInputIndex + 1})` : ''}
+                </span>
+                <span className="absolute right-3" style={{ transform: showHistory ? 'rotate(180deg)' : 'rotate(0deg)', transition: 'transform 0.2s' }}>
                   ▼
                 </span>
               </button>

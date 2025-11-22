@@ -12,12 +12,12 @@ interface ThemeContextType {
 const ThemeContext = createContext<ThemeContextType | undefined>(undefined);
 
 export function ThemeProvider({ children }: { children: ReactNode }) {
-  const [theme, setTheme] = useState<Theme>("purple");
+  const [theme, setTheme] = useState<Theme>("dark");
   const [mounted, setMounted] = useState(false);
 
   useEffect(() => {
     setMounted(true);
-    // Load theme from localStorage or default to purple
+    // Load theme from localStorage or default to dark
     const savedTheme = localStorage.getItem("theme") as Theme;
     if (savedTheme && (savedTheme === "dark" || savedTheme === "purple")) {
       setTheme(savedTheme);
