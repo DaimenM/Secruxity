@@ -12,6 +12,13 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'No image data provided' }, { status: 400 });
     }
 
+    // Get device number from form data
+    const cameraId = formData.get('cameraId') as string;
+    const deviceNum = cameraId ? parseInt(cameraId, 10) : 1;
+    
+    // Ensure device number is between 1 and 4
+    const validDeviceNum = Math.max(1, Math.min(4, deviceNum));
+    
     // Extract base64 data (remove data:image/png;base64, prefix if present)
     const base64Data = imageData.includes(',') 
       ? imageData.split(',')[1] 
@@ -23,14 +30,14 @@ export async function POST(request: NextRequest) {
     
     // Get the project root directory
     const projectRoot = process.cwd();
-    const capturesDir = join(projectRoot, 'captures');
+    const deviceCapturesDir = join(projectRoot, `device${validDeviceNum}_captures`);
     
-    // Ensure captures directory exists
-    if (!existsSync(capturesDir)) {
-      await mkdir(capturesDir, { recursive: true });
+    // Ensure device captures directory exists
+    if (!existsSync(deviceCapturesDir)) {
+      await mkdir(deviceCapturesDir, { recursive: true });
     }
     
-    const filePath = join(capturesDir, filename);
+    const filePath = join(deviceCapturesDir, filename);
     
     // Convert base64 to buffer and save
     const buffer = Buffer.from(base64Data, 'base64');

@@ -379,27 +379,43 @@ export default function Output() {
     await Promise.allSettled(capturePromises);
   }, [captureFrameFromStream]);
 
-  // Function to capture frame and analyze with Gemini
-  const captureAndAnalyzeWithGemini = useCallback(async () => {
-    if (!videoRef.current) {
-      console.log("No video element for Gemini capture");
-      return;
+  // Function to capture frame from a specific stream and analyze with Gemini
+  const captureAndAnalyzeWithGeminiFromStream = useCallback(async (stream: MediaStream, cameraId: number, inputId: string) => {
+    // Use hidden video element for this stream
+    let video = hiddenVideoElementsRef.current.get(inputId);
+    
+    if (!video) {
+      // Create hidden video element if it doesn't exist
+      video = document.createElement('video');
+      video.srcObject = stream;
+      video.autoplay = true;
+      video.playsInline = true;
+      video.muted = true;
+      video.style.display = 'none';
+      video.style.width = '1px';
+      video.style.height = '1px';
+      video.style.position = 'absolute';
+      video.style.opacity = '0';
+      video.style.pointerEvents = 'none';
+      document.body.appendChild(video);
+      hiddenVideoElementsRef.current.set(inputId, video);
+      
+      // Wait for video to be ready
+      await new Promise<void>((resolve) => {
+        video!.onloadedmetadata = () => {
+          video!.play().then(() => resolve()).catch(console.error);
+        };
+      });
     }
-
-    const video = videoRef.current;
     
     // Check if video is ready
-    if (!video.srcObject || video.readyState < 2 || video.videoWidth === 0 || video.videoHeight === 0) {
-      console.log("Video not ready for Gemini capture");
+    if (video.readyState < 2 || video.videoWidth === 0 || video.videoHeight === 0) {
+      console.log(`Video not ready for Gemini capture (camera ${cameraId})`);
       return;
     }
 
-    // Create canvas if it doesn't exist
-    if (!canvasRef.current) {
-      canvasRef.current = document.createElement('canvas');
-    }
-    
-    const canvas = canvasRef.current;
+    // Create canvas for this capture
+    const canvas = document.createElement('canvas');
     canvas.width = video.videoWidth;
     canvas.height = video.videoHeight;
     
@@ -415,10 +431,11 @@ export default function Output() {
     // Convert canvas to base64 image
     const imageData = canvas.toDataURL('image/png');
 
-    // Send to Gemini API route
+    // Send to Gemini API route with device number
     try {
       const formData = new FormData();
       formData.append('image', imageData);
+      formData.append('deviceNumber', cameraId.toString());
 
       const response = await fetch('/api/gemini-capture', {
         method: 'POST',
@@ -439,20 +456,38 @@ export default function Output() {
           setCurrentSummary(result.summary);
         }
         
-        console.log(`✅ Gemini capture saved: ${result.filename} at ${timestamp}`);
+        console.log(`✅ Gemini capture saved for Device ${cameraId}: ${result.filename} at ${timestamp}`);
         console.log(`📝 People count: ${result.peopleCount}, Summary: ${result.summary}`);
       } else {
         const errorText = await response.text();
-        console.error('❌ Failed to save Gemini capture:', response.status, errorText);
-        console.error('Response details:', { status: response.status, statusText: response.statusText });
+        console.error(`❌ Failed to save Gemini capture for Device ${cameraId}:`, response.status, errorText);
       }
     } catch (err) {
-      console.error('❌ Error capturing frame with Gemini:', err);
+      console.error(`❌ Error capturing frame with Gemini for Device ${cameraId}:`, err);
       if (err instanceof Error) {
         console.error('Error details:', err.message, err.stack);
       }
     }
   }, []);
+
+  // Function to capture from all active devices and analyze with Gemini
+  const captureAndAnalyzeWithGemini = useCallback(async () => {
+    // Capture from all active input streams
+    const activeStreams = Array.from(inputStreamsRef.current.entries());
+    
+    if (activeStreams.length === 0) {
+      console.log("No active streams for Gemini capture");
+      return;
+    }
+
+    console.log(`📸 Capturing from ${activeStreams.length} device(s) for Gemini analysis...`);
+    
+    // Capture from each device
+    for (const [inputId, stream] of activeStreams) {
+      const cameraId = inputToCameraIdRef.current.get(inputId) || 1;
+      await captureAndAnalyzeWithGeminiFromStream(stream, cameraId, inputId);
+    }
+  }, [captureAndAnalyzeWithGeminiFromStream]);
 
   // Start Gemini capture interval (every 30 seconds)
   const startGeminiCaptureInterval = useCallback(() => {
