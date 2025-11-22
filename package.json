@@ -8,6 +8,7 @@
     "start": "next start",
     "lint": "eslint",
     "server": "node server.js",
+    "start:all": "node start.js",
     "tunnel:quick": "cloudflared tunnel --url http://localhost:3000",
     "tunnel:ws": "cloudflared tunnel --url http://localhost:8080",
     "tunnel:setup": "bash cloudflare-setup.sh",

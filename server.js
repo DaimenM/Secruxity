@@ -80,6 +80,12 @@ wss.on('connection', (ws) => {
             inputClient.ws.send(JSON.stringify(data));
           }
         }
+      } else if (data.type === 'request-offer') {
+        // Output requests an offer from a specific input
+        const inputClient = clients.inputs.find(inp => inp.id === data.inputId);
+        if (inputClient && inputClient.ws.readyState === WebSocket.OPEN) {
+          inputClient.ws.send(JSON.stringify({ type: 'initiate-offer', inputId: data.inputId }));
+        }
       }
     } catch (error) {
       console.error('Error handling message:', error);

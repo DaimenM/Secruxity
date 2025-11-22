@@ -67,6 +67,18 @@ export default function Input() {
 
         if (data.type === "registered") {
           setInputId(data.inputId);
+        } else if (data.type === "initiate-offer") {
+          // Output is requesting an offer - send one if camera is streaming
+          if (isStreaming && peerConnectionRef.current && streamRef.current && inputId && wsRef.current?.readyState === WebSocket.OPEN) {
+            const offer = await peerConnectionRef.current.createOffer();
+            await peerConnectionRef.current.setLocalDescription(offer);
+            wsRef.current.send(JSON.stringify({
+              type: "offer",
+              offer: offer,
+              inputId: inputId,
+            }));
+            console.log("Sent offer in response to request");
+          }
         } else if (data.type === "answer") {
           await peerConnectionRef.current?.setRemoteDescription(
             new RTCSessionDescription(data.answer)

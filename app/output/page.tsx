@@ -112,6 +112,18 @@ export default function Output() {
           }));
           setInputs(newInputs);
 
+          // Request offers from inputs that we don't have connections for yet
+          data.inputs.forEach((input: { id: string }) => {
+            const inputId = input.id;
+            if (!peerConnectionsRef.current.has(inputId) && ws.readyState === WebSocket.OPEN) {
+              console.log(`Requesting offer from input: ${inputId}`);
+              ws.send(JSON.stringify({ 
+                type: "request-offer", 
+                inputId: inputId 
+              }));
+            }
+          });
+
           // If current index is out of bounds, reset to 0
           if (currentInputIndex >= newInputs.length && newInputs.length > 0) {
             setCurrentInputIndex(0);
