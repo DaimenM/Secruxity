@@ -30,122 +30,36 @@ export default function ViewAll() {
   const inputStreamsRef = useRef<Map<string, MediaStream>>(new Map());
   const videoRefs = useRef<Map<string, HTMLVideoElement>>(new Map());
 
-  // Custom positioning: store percent-based positions so layout is responsive.
-  const containerRef = useRef<HTMLDivElement | null>(null);
-  const [positions, setPositions] = useState<Record<string, { left: number; top: number; width: number }>>({});
-  const draggingRef = useRef<{ id: string; offsetX: number; offsetY: number } | null>(null);
+  // no custom absolute layout — we'll compute grid placement per index below
 
-  // Compute default positions for N cameras (percent-based)
-  const computeDefaultPositions = (n: number) => {
-    const out: Array<{ left: number; top: number; width: number }> = [];
-    if (n === 0) return out;
-
-    // Helpers for common placements
-    const center = (w = 60) => ({ left: 50, top: 30, width: w });
-    const sidePair = (w = 45) => [{ left: 25, top: 20, width: w }, { left: 75, top: 20, width: w }];
-    const topThree = (w = 30) => [{ left: 17, top: 18, width: w }, { left: 50, top: 18, width: w }, { left: 83, top: 18, width: w }];
-
-    if (n === 1) {
-      out.push(center(60));
-      return out;
+  // Compute grid placement based on index and total following requested pattern
+  const getGridPlacement = (index: number, total: number) => {
+    // grid with 3 columns; columns numbered 1..3
+    // default: place items left-to-right top-to-bottom but remap for special cases
+    if (total === 1) return { gridColumn: '2 / span 1', gridRow: '1' };
+    if (total === 2) {
+      return index === 0 ? { gridColumn: '1', gridRow: '1' } : { gridColumn: '3', gridRow: '1' };
+    }
+    if (total === 3) {
+      if (index === 0) return { gridColumn: '1', gridRow: '1' };
+      if (index === 1) return { gridColumn: '3', gridRow: '1' };
+      return { gridColumn: '2', gridRow: '2' };
+    }
+    if (total === 4) {
+      if (index === 0) return { gridColumn: '1', gridRow: '1' };
+      if (index === 1) return { gridColumn: '2', gridRow: '1' };
+      if (index === 2) return { gridColumn: '3', gridRow: '1' };
+      return { gridColumn: '2', gridRow: '2' };
     }
 
-    if (n === 2) {
-      out.push(...sidePair(45));
-      return out;
-    }
-
-    if (n === 3) {
-      out.push(...sidePair(45));
-      out.push(center(60));
-      return out;
-    }
-
-    if (n === 4) {
-      out.push(...topThree(30));
-      // fourth centered below
-      out.push({ left: 50, top: 64, width: 60 });
-      return out;
-    }
-
-    // For 5+, arrange rows of up to 3: compute rows then center per-row
+    // total >=5: fill rows of up to 3, center each row
     const perRow = 3;
-    const rows = Math.ceil(n / perRow);
-    for (let r = 0; r < rows; r++) {
-      const itemsInRow = Math.min(perRow, n - r * perRow);
-      const rowTop = 12 + r * 36; // percent top per row
-      if (itemsInRow === 1) {
-        out.push({ left: 50, top: rowTop + 8, width: 60 });
-      } else if (itemsInRow === 2) {
-        out.push({ left: 30, top: rowTop + 6, width: 38 });
-        out.push({ left: 70, top: rowTop + 6, width: 38 });
-      } else {
-        out.push({ left: 16, top: rowTop + 4, width: 28 });
-        out.push({ left: 50, top: rowTop + 4, width: 28 });
-        out.push({ left: 84, top: rowTop + 4, width: 28 });
-      }
-    }
-
-    return out.slice(0, n);
+    const row = Math.floor(index / perRow) + 1;
+    const posInRow = index % perRow; // 0..2
+    return { gridColumn: `${posInRow + 1}`, gridRow: `${row}` };
   };
 
-  // Ensure positions exist for current inputs (preserve user-placed positions)
-  useEffect(() => {
-    setPositions(prev => {
-      const next = { ...prev };
-      const defaults = computeDefaultPositions(inputs.length);
-      inputs.forEach((inp, idx) => {
-        if (!next[inp.id]) {
-          next[inp.id] = defaults[idx] || { left: 50, top: 30, width: 60 };
-        }
-      });
-      // Remove positions for inputs that no longer exist
-      Object.keys(next).forEach(key => {
-        if (!inputs.find(i => i.id === key)) delete next[key];
-      });
-      return next;
-    });
-  }, [inputs]);
-
-  // Pointer-based dragging handlers
-  const onPointerDownTile = (e: React.PointerEvent, id: string) => {
-    const container = containerRef.current;
-    if (!container) return;
-    (e.target as Element).setPointerCapture(e.pointerId);
-    const rect = container.getBoundingClientRect();
-    const cur = positions[id];
-    if (!cur) return;
-    // compute offset in percent
-    const clientX = e.clientX;
-    const clientY = e.clientY;
-    const offsetX = clientX - (rect.left + (cur.left / 100) * rect.width);
-    const offsetY = clientY - (rect.top + (cur.top / 100) * rect.height);
-    draggingRef.current = { id, offsetX, offsetY };
-    // raise z-index while dragging
-    const el = document.getElementById(`cam-tile-${id}`);
-    if (el) el.style.zIndex = '9999';
-  };
-
-  const onPointerMove = (e: React.PointerEvent) => {
-    const drag = draggingRef.current;
-    const container = containerRef.current;
-    if (!drag || !container) return;
-    const rect = container.getBoundingClientRect();
-    // new center point based on pointer minus offset
-    const x = e.clientX - rect.left - drag.offsetX;
-    const y = e.clientY - rect.top - drag.offsetY;
-    const leftPct = Math.max(5, Math.min(95, (x / rect.width) * 100));
-    const topPct = Math.max(5, Math.min(95, (y / rect.height) * 100));
-    setPositions(prev => ({ ...prev, [drag.id]: { ...(prev[drag.id] || {}), left: leftPct, top: topPct } }));
-  };
-
-  const onPointerUp = (e: React.PointerEvent) => {
-    const drag = draggingRef.current;
-    if (!drag) return;
-    const el = document.getElementById(`cam-tile-${drag.id}`);
-    if (el) el.style.zIndex = '';
-    draggingRef.current = null;
-  };
+  // dragging/resizing removed — static grid placement only
 
   useEffect(() => {
     const ws = new WebSocket(WS_URL);
@@ -267,32 +181,21 @@ export default function ViewAll() {
           </div>
         </div>
 
-        <div
-          ref={containerRef}
-          className="relative w-full h-[72vh] rounded-lg overflow-hidden"
-          onPointerMove={onPointerMove}
-          onPointerUp={onPointerUp}
-          onPointerCancel={onPointerUp}
-          style={{ background: 'transparent' }}
-        >
+        <div className="grid gap-4" style={{ gridTemplateColumns: '1fr 1fr 1fr', gridAutoRows: 'minmax(220px, auto)' }}>
           {inputs.length === 0 && (
-            <div className="absolute inset-0 flex items-center justify-center col-span-full text-center opacity-60 text-sm rounded glass" style={{ color: 'var(--foreground)' }}>No cameras connected</div>
+            <div className="col-span-full text-center opacity-60 text-sm py-12 rounded glass" style={{ color: 'var(--foreground)' }}>No cameras connected</div>
           )}
 
           {inputs.map((inp, idx) => {
-            const pos = positions[inp.id] || { left: 50, top: 30, width: 60 };
+            const placement = getGridPlacement(idx, inputs.length);
             return (
               <div
-                id={`cam-tile-${inp.id}`}
                 key={inp.id}
-                onPointerDown={(e) => onPointerDownTile(e, inp.id)}
-                className="rounded-lg overflow-hidden glass-card absolute transform -translate-x-1/2 -translate-y-1/2 transition-all duration-200 shadow-lg"
+                className="rounded-lg overflow-hidden glass-card relative shadow-lg"
                 style={{
-                  left: `${pos.left}%`,
-                  top: `${pos.top}%`,
-                  width: `${pos.width}%`,
                   minHeight: 160,
-                  touchAction: 'none',
+                  gridColumn: placement.gridColumn,
+                  gridRow: placement.gridRow,
                 }}
               >
                 <div className="absolute left-3 top-3 z-20 px-2 py-1 rounded bg-black/40 text-xs font-mono" style={{ color: 'white' }}>{inp.id}</div>
