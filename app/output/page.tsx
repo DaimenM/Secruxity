@@ -8,7 +8,7 @@ function getWebSocketURL(): string {
   if (process.env.NEXT_PUBLIC_WS_URL) {
     return process.env.NEXT_PUBLIC_WS_URL;
   }
-
+  
   // Auto-detect: if we're on HTTPS, use WSS on the same hostname
   if (typeof window !== "undefined" && window.location.protocol === "https:") {
     const hostname = window.location.hostname;
@@ -19,13 +19,12 @@ function getWebSocketURL(): string {
     // For other HTTPS sites, assume WebSocket is on the same hostname
     return `wss://${hostname}:8080`;
   }
-
+  
   // Default: localhost for local development
   return "ws://localhost:8080";
 }
 
 const WS_URL = getWebSocketURL();
-console.debug("WS_URL used by output page:", WS_URL);
 
 type IntervalOption = 5 | 10 | 30 | 60 | null;
 
@@ -49,16 +48,18 @@ export default function Output() {
   const [geminiCaptureCount, setGeminiCaptureCount] = useState(0);
   const videoRef = useRef<HTMLVideoElement>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const hiddenVideoElementsRef = useRef<Map<string, HTMLVideoElement>>(new Map());
   const peerConnectionsRef = useRef<Map<string, RTCPeerConnection>>(new Map());
   const inputStreamsRef = useRef<Map<string, MediaStream>>(new Map());
+  const inputToCameraIdRef = useRef<Map<string, number>>(new Map());
   const wsRef = useRef<WebSocket | null>(null);
   const captureIntervalRef = useRef<NodeJS.Timeout | null>(null);
   const geminiCaptureIntervalRef = useRef<NodeJS.Timeout | null>(null);
 
   useEffect(() => {
     // Warn if on HTTPS but no explicit WebSocket URL is set
-    if (typeof window !== "undefined" &&
-        window.location.protocol === "https:" &&
+    if (typeof window !== "undefined" && 
+        window.location.protocol === "https:" && 
         !process.env.NEXT_PUBLIC_WS_URL) {
       console.warn(
         "⚠️ Running on HTTPS but NEXT_PUBLIC_WS_URL is not set. " +
@@ -66,7 +67,7 @@ export default function Output() {
         "with the WSS URL from your WebSocket tunnel (e.g., wss://xyz-456.trycloudflare.com)"
       );
     }
-
+    
     // Connect to signaling server
     const ws = new WebSocket(WS_URL);
     wsRef.current = ws;
@@ -82,6 +83,23 @@ export default function Output() {
         const data = JSON.parse(event.data);
 
         if (data.type === "input-list-update") {
+          // Get current input IDs
+          const currentInputIds = new Set(Array.from(inputStreamsRef.current.keys()));
+          const newInputIds = new Set(data.inputs.map((input: { id: string }) => input.id));
+          
+          // Find removed inputs and clean them up
+          currentInputIds.forEach(inputId => {
+            if (!newInputIds.has(inputId)) {
+              // Remove hidden video element
+              const hiddenVideo = hiddenVideoElementsRef.current.get(inputId);
+              if (hiddenVideo && hiddenVideo.parentNode) {
+                hiddenVideo.parentNode.removeChild(hiddenVideo);
+              }
+              hiddenVideoElementsRef.current.delete(inputId);
+              // Note: We keep the camera ID mapping even after disconnect to maintain folder consistency
+            }
+          });
+          
           // Update list of available inputs
           const newInputs: InputStream[] = data.inputs.map((input: { id: string }) => ({
             id: input.id,
@@ -89,7 +107,7 @@ export default function Output() {
             peerConnection: peerConnectionsRef.current.get(input.id) || null,
           }));
           setInputs(newInputs);
-
+          
           // If current index is out of bounds, reset to 0
           if (currentInputIndex >= newInputs.length && newInputs.length > 0) {
             setCurrentInputIndex(0);
@@ -111,10 +129,38 @@ export default function Output() {
               if (event.streams[0]) {
                 const stream = event.streams[0];
                 inputStreamsRef.current.set(inputId, stream);
-
+                
+                // Assign camera ID (1, 2, 3, etc.) based on order
+                if (!inputToCameraIdRef.current.has(inputId)) {
+                  const cameraId = inputToCameraIdRef.current.size + 1;
+                  inputToCameraIdRef.current.set(inputId, cameraId);
+                }
+                
+                // Create hidden video element for this stream (for capturing)
+                if (!hiddenVideoElementsRef.current.has(inputId)) {
+                  const hiddenVideo = document.createElement('video');
+                  hiddenVideo.srcObject = stream;
+                  hiddenVideo.autoplay = true;
+                  hiddenVideo.playsInline = true;
+                  hiddenVideo.muted = true;
+                  hiddenVideo.style.display = 'none';
+                  hiddenVideo.style.width = '1px';
+                  hiddenVideo.style.height = '1px';
+                  hiddenVideo.style.position = 'absolute';
+                  hiddenVideo.style.opacity = '0';
+                  hiddenVideo.style.pointerEvents = 'none';
+                  document.body.appendChild(hiddenVideo);
+                  hiddenVideoElementsRef.current.set(inputId, hiddenVideo);
+                  
+                  // Wait for video to be ready
+                  hiddenVideo.onloadedmetadata = () => {
+                    hiddenVideo.play().catch(console.error);
+                  };
+                }
+                
                 // Update inputs state
                 setInputs(prev => {
-                  const updated = prev.map(inp =>
+                  const updated = prev.map(inp => 
                     inp.id === inputId ? { ...inp, stream } : inp
                   );
                   // If input doesn't exist, add it
@@ -138,30 +184,6 @@ export default function Output() {
                   }
                 }
               }
-
-              // Try to play; AbortError can happen if src changes quickly.
-              const tryPlay = async (attempt = 0) => {
-                try {
-                  await videoRef.current!.play();
-                  setNeedsUserInteraction(false);
-                } catch (err: any) {
-                  console.error("Error playing video:", err);
-                  // If the error is an AbortError, retry a few times with small backoff
-                  const isAbort = err && (err.name === "AbortError" || /AbortError/.test(String(err)));
-                  if (isAbort && attempt < 3) {
-                    setTimeout(() => tryPlay(attempt + 1), 150 * (attempt + 1));
-                    return;
-                  }
-
-                  // If play is blocked (NotAllowedError) or still failing, request user interaction
-                  setNeedsUserInteraction(true);
-                }
-              };
-
-              tryPlay();
-
-              // Start capturing frames when stream is active
-              startCaptureInterval();
             };
 
             // Handle ICE candidates
@@ -219,6 +241,14 @@ export default function Output() {
       peerConnectionsRef.current.forEach(pc => pc.close());
       peerConnectionsRef.current.clear();
       inputStreamsRef.current.clear();
+      // Clean up hidden video elements
+      hiddenVideoElementsRef.current.forEach(video => {
+        if (video.parentNode) {
+          video.parentNode.removeChild(video);
+        }
+      });
+      hiddenVideoElementsRef.current.clear();
+      inputToCameraIdRef.current.clear();
       if (videoRef.current) {
         videoRef.current.srcObject = null;
       }
@@ -229,6 +259,14 @@ export default function Output() {
       peerConnectionsRef.current.forEach(pc => pc.close());
       peerConnectionsRef.current.clear();
       inputStreamsRef.current.clear();
+      // Clean up hidden video elements
+      hiddenVideoElementsRef.current.forEach(video => {
+        if (video.parentNode) {
+          video.parentNode.removeChild(video);
+        }
+      });
+      hiddenVideoElementsRef.current.clear();
+      inputToCameraIdRef.current.clear();
       // Cleanup capture interval
       if (captureIntervalRef.current) {
         clearInterval(captureIntervalRef.current);
@@ -240,34 +278,46 @@ export default function Output() {
     };
   }, []);
 
-  // Function to capture frame from video
-  const captureFrame = useCallback(async () => {
-    if (!videoRef.current) {
-      console.log("No video element");
-      return;
-    }
-
-    const video = videoRef.current;
-
-    // Check if video is ready (more lenient check - don't require hasStream state)
-    if (!video.srcObject || video.readyState < 2 || video.videoWidth === 0 || video.videoHeight === 0) {
-      console.log("Video not ready for capture", {
-        hasSrcObject: !!video.srcObject,
-        readyState: video.readyState,
-        dimensions: `${video.videoWidth}x${video.videoHeight}`
+  // Function to capture frame from a specific stream
+  const captureFrameFromStream = useCallback(async (stream: MediaStream, cameraId: number, inputId: string) => {
+    // Use hidden video element for this stream
+    let video = hiddenVideoElementsRef.current.get(inputId);
+    
+    if (!video) {
+      // Create hidden video element if it doesn't exist
+      video = document.createElement('video');
+      video.srcObject = stream;
+      video.autoplay = true;
+      video.playsInline = true;
+      video.muted = true;
+      video.style.display = 'none';
+      video.style.width = '1px';
+      video.style.height = '1px';
+      video.style.position = 'absolute';
+      video.style.opacity = '0';
+      video.style.pointerEvents = 'none';
+      document.body.appendChild(video);
+      hiddenVideoElementsRef.current.set(inputId, video);
+      
+      // Wait for video to be ready
+      await new Promise<void>((resolve) => {
+        video!.onloadedmetadata = () => {
+          video!.play().then(() => resolve()).catch(console.error);
+        };
       });
+    }
+    
+    // Check if video is ready
+    if (video.readyState < 2 || video.videoWidth === 0 || video.videoHeight === 0) {
+      console.log(`Video not ready for capture (camera ${cameraId})`);
       return;
     }
 
-    // Create canvas if it doesn't exist
-    if (!canvasRef.current) {
-      canvasRef.current = document.createElement('canvas');
-    }
-
-    const canvas = canvasRef.current;
+    // Create canvas for this capture
+    const canvas = document.createElement('canvas');
     canvas.width = video.videoWidth;
     canvas.height = video.videoHeight;
-
+    
     const ctx = canvas.getContext('2d');
     if (!ctx) {
       console.error("Failed to get canvas context");
@@ -280,10 +330,11 @@ export default function Output() {
     // Convert canvas to base64 image
     const imageData = canvas.toDataURL('image/png');
 
-    // Send to API route
+    // Send to API route with camera ID
     try {
       const formData = new FormData();
       formData.append('image', imageData);
+      formData.append('cameraId', cameraId.toString());
 
       const response = await fetch('/api/capture', {
         method: 'POST',
@@ -295,15 +346,36 @@ export default function Output() {
         const timestamp = new Date().toLocaleString();
         setLastCaptureTime(timestamp);
         setCaptureCount(prev => prev + 1);
-        console.log(`✅ Capture saved: ${result.filename} at ${timestamp}`);
+        console.log(`✅ Capture saved for cam${cameraId}: ${result.filename} at ${timestamp}`);
       } else {
         const errorText = await response.text();
-        console.error('❌ Failed to save capture:', response.status, errorText);
+        console.error(`❌ Failed to save capture for cam${cameraId}:`, response.status, errorText);
       }
     } catch (err) {
-      console.error('❌ Error capturing frame:', err);
+      console.error(`❌ Error capturing frame for cam${cameraId}:`, err);
     }
   }, []);
+
+  // Function to capture frames from all active cameras
+  const captureFrame = useCallback(async () => {
+    const activeStreams = Array.from(inputStreamsRef.current.entries());
+    
+    if (activeStreams.length === 0) {
+      console.log("No active streams to capture");
+      return;
+    }
+
+    // Capture from all active streams simultaneously
+    const capturePromises = activeStreams.map(([inputId, stream]) => {
+      const cameraId = inputToCameraIdRef.current.get(inputId);
+      if (cameraId) {
+        return captureFrameFromStream(stream, cameraId, inputId);
+      }
+      return Promise.resolve();
+    });
+
+    await Promise.allSettled(capturePromises);
+  }, [captureFrameFromStream]);
 
   // Function to capture frame and analyze with Gemini
   const captureAndAnalyzeWithGemini = useCallback(async () => {
@@ -313,7 +385,7 @@ export default function Output() {
     }
 
     const video = videoRef.current;
-
+    
     // Check if video is ready
     if (!video.srcObject || video.readyState < 2 || video.videoWidth === 0 || video.videoHeight === 0) {
       console.log("Video not ready for Gemini capture");
@@ -324,11 +396,11 @@ export default function Output() {
     if (!canvasRef.current) {
       canvasRef.current = document.createElement('canvas');
     }
-
+    
     const canvas = canvasRef.current;
     canvas.width = video.videoWidth;
     canvas.height = video.videoHeight;
-
+    
     const ctx = canvas.getContext('2d');
     if (!ctx) {
       console.error("Failed to get canvas context for Gemini capture");
@@ -458,11 +530,11 @@ export default function Output() {
     const checkVideoStream = () => {
       if (videoRef.current) {
         const video = videoRef.current;
-        const hasVideoStream = video.srcObject !== null &&
-                              video.readyState >= 2 &&
-                              video.videoWidth > 0 &&
+        const hasVideoStream = video.srcObject !== null && 
+                              video.readyState >= 2 && 
+                              video.videoWidth > 0 && 
                               video.videoHeight > 0;
-
+        
         if (hasVideoStream && !hasStream) {
           console.log("Detected video stream (fallback detection)");
           setHasStream(true);
@@ -508,7 +580,7 @@ export default function Output() {
   // Switch to a different input
   const switchToInput = (index: number) => {
     if (index < 0 || index >= inputs.length) return;
-
+    
     const input = inputs[index];
     if (input && input.stream && videoRef.current) {
       videoRef.current.srcObject = input.stream;
@@ -535,17 +607,17 @@ export default function Output() {
   }, [inputs.length, currentInputIndex, switchToInput]);
 
   return (
-    <div className="min-h-screen p-8 relative overflow-hidden flex items-center justify-center" style={{ background: 'var(--background)' }}>
-      <div className="w-full max-w-4xl">
-        <h1 className="text-2xl mb-6 font-medium text-center" style={{ color: 'var(--foreground)' }}>Output</h1>
-
-        <div className="mb-4 flex gap-4 items-center justify-center flex-wrap">
+    <div className="min-h-screen p-8 relative overflow-hidden" style={{ background: 'var(--background)' }}>
+      <div className="max-w-4xl mx-auto">
+        <h1 className="text-2xl mb-6 font-medium" style={{ color: 'var(--foreground)' }}>Output</h1>
+        
+        <div className="mb-4 flex gap-4 items-center flex-wrap">
           <span className={`text-sm font-medium px-3 py-1.5 rounded-lg glass ${isConnected ? 'text-[#10b981]' : 'text-[#ef4444]'}`}>
-            {isConnected
+            {isConnected 
               ? (hasStream ? "Connected - Stream active" : "Connected - Waiting for stream...")
               : "Disconnected"}
           </span>
-
+          
           {hasStream && (
             <div className="flex items-center gap-2">
               <label htmlFor="capture-interval-select" className="text-sm font-medium" style={{ color: 'var(--foreground)' }}>
@@ -569,7 +641,7 @@ export default function Output() {
               </select>
             </div>
           )}
-
+          
           {videoRef.current?.srcObject && (
             <>
               <span className="text-sm font-medium px-3 py-1.5 rounded-lg glass text-blue-400">
@@ -610,16 +682,16 @@ export default function Output() {
               </button>
             </div>
           )}
-
+          
           <video
             ref={videoRef}
             autoPlay
             playsInline
             muted
-            className="w-full rounded-lg mx-auto block max-h-[70vh]"
+            className="w-full max-w-2xl rounded-lg"
             onClick={handlePlay}
           />
-
+          
           {inputs.length > 1 && (
             <div className="absolute right-4 top-1/2 -translate-y-1/2 z-10">
               <button
@@ -641,7 +713,7 @@ export default function Output() {
               </div>
             </div>
           )}
-
+          
           {needsUserInteraction && (
             <div className="absolute inset-0 flex items-center justify-center glass rounded-lg">
               <button
@@ -657,4 +729,3 @@ export default function Output() {
     </div>
   );
 }
-

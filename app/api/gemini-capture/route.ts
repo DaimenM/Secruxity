@@ -51,7 +51,7 @@ export async function POST(request: NextRequest) {
     console.log('🤖 Calling Gemini API to analyze image...');
     const geminiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${apiKey}`;
     
-    const prompt = 'Analyze this image and provide a detailed summary. Describe the main subject, key objects, people, activities, setting, and any notable details. Be comprehensive but concise.';
+    const prompt = 'Analyze this image. Provide the following details: 1. The quantity of people in the image. 2. A description of what you see (keep it brief, one or two (at most) sentences 3). RETURN IT AS A JSON OBJECT, MAKE THE FIRST KEY peopleCount with a type integer, the second key summary with a type string. DO NOT RETURN ANYTHING THAT IS NOT A JSON OBJECT. DO NOT RETURN A NULL OR INVALID JSON OBJECT.';
     
     const response = await fetch(geminiUrl, {
       method: 'POST',
