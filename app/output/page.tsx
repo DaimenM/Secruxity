@@ -46,6 +46,8 @@ export default function Output() {
   const [currentInputIndex, setCurrentInputIndex] = useState(0);
   const [lastGeminiCaptureTime, setLastGeminiCaptureTime] = useState<string | null>(null);
   const [geminiCaptureCount, setGeminiCaptureCount] = useState(0);
+  const [peopleCount, setPeopleCount] = useState<number | null>(null);
+  const [currentSummary, setCurrentSummary] = useState<string | null>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const hiddenVideoElementsRef = useRef<Map<string, HTMLVideoElement>>(new Map());
@@ -428,8 +430,17 @@ export default function Output() {
         const timestamp = new Date().toLocaleString();
         setLastGeminiCaptureTime(timestamp);
         setGeminiCaptureCount(prev => prev + 1);
+        
+        // Update people count and summary from the response
+        if (typeof result.peopleCount === 'number') {
+          setPeopleCount(result.peopleCount);
+        }
+        if (typeof result.summary === 'string') {
+          setCurrentSummary(result.summary);
+        }
+        
         console.log(`✅ Gemini capture saved: ${result.filename} at ${timestamp}`);
-        console.log(`📝 Summary: ${result.summary}`);
+        console.log(`📝 People count: ${result.peopleCount}, Summary: ${result.summary}`);
       } else {
         const errorText = await response.text();
         console.error('❌ Failed to save Gemini capture:', response.status, errorText);
@@ -670,58 +681,100 @@ export default function Output() {
           </div>
         )}
 
-        <div className="glass-card rounded-lg p-4 relative hover-glow">
-          {inputs.length > 1 && (
-            <div className="absolute left-4 top-1/2 -translate-y-1/2 z-10">
-              <button
-                onClick={goToPrevious}
-                className="glass-button px-4 py-2 rounded-lg font-medium text-xl"
-                aria-label="Previous camera"
-              >
-                ‹
-              </button>
-            </div>
-          )}
-          
-          <video
-            ref={videoRef}
-            autoPlay
-            playsInline
-            muted
-            className="w-full max-w-2xl rounded-lg"
-            onClick={handlePlay}
-          />
-          
-          {inputs.length > 1 && (
-            <div className="absolute right-4 top-1/2 -translate-y-1/2 z-10">
-              <button
-                onClick={goToNext}
-                className="glass-button px-4 py-2 rounded-lg font-medium text-xl"
-                aria-label="Next camera"
-              >
-                ›
-              </button>
-            </div>
-          )}
-
-          {inputs.length > 1 && (
-            <div className="absolute bottom-4 left-1/2 -translate-x-1/2 z-10">
-              <div className="glass px-4 py-2 rounded-lg">
-                <span className="text-sm font-medium" style={{ color: 'var(--foreground)' }}>
-                  Camera {currentInputIndex + 1} of {inputs.length}
-                </span>
+        <div className="flex gap-6 items-start">
+          <div className="glass-card rounded-lg p-4 relative hover-glow" style={{ width: '800px', flexShrink: 0 }}>
+            {inputs.length > 1 && (
+              <div className="absolute left-4 top-1/2 -translate-y-1/2 z-10">
+                <button
+                  onClick={goToPrevious}
+                  className="glass-button px-4 py-2 rounded-lg font-medium text-xl"
+                  aria-label="Previous camera"
+                >
+                  ‹
+                </button>
               </div>
-            </div>
-          )}
-          
-          {needsUserInteraction && (
-            <div className="absolute inset-0 flex items-center justify-center glass rounded-lg">
-              <button
-                onClick={handlePlay}
-                className="glass-button px-6 py-3 rounded-lg font-medium"
-              >
-                Click to Play
-              </button>
+            )}
+            
+            <video
+              ref={videoRef}
+              autoPlay
+              playsInline
+              muted
+              className="w-full rounded-lg"
+              onClick={handlePlay}
+            />
+            
+            {inputs.length > 1 && (
+              <div className="absolute right-4 top-1/2 -translate-y-1/2 z-10">
+                <button
+                  onClick={goToNext}
+                  className="glass-button px-4 py-2 rounded-lg font-medium text-xl"
+                  aria-label="Next camera"
+                >
+                  ›
+                </button>
+              </div>
+            )}
+
+            {inputs.length > 1 && (
+              <div className="absolute bottom-4 left-1/2 -translate-x-1/2 z-10">
+                <div className="glass px-4 py-2 rounded-lg">
+                  <span className="text-sm font-medium" style={{ color: 'var(--foreground)' }}>
+                    Camera {currentInputIndex + 1} of {inputs.length}
+                  </span>
+                </div>
+              </div>
+            )}
+            
+            {needsUserInteraction && (
+              <div className="absolute inset-0 flex items-center justify-center glass rounded-lg">
+                <button
+                  onClick={handlePlay}
+                  className="glass-button px-6 py-3 rounded-lg font-medium"
+                >
+                  Click to Play
+                </button>
+              </div>
+            )}
+          </div>
+
+          {/* Gemini Analysis Display */}
+          {hasStream && (
+            <div className="glass-card rounded-lg p-6 hover-glow" style={{ width: '350px', flexShrink: 0 }}>
+              <h2 className="text-lg font-medium mb-4" style={{ color: 'var(--foreground)' }}>
+                Live Analysis
+              </h2>
+              
+              {peopleCount !== null ? (
+                <div className="mb-6">
+                  <div className="text-6xl font-bold mb-2" style={{ color: 'var(--accent)' }}>
+                    {peopleCount}
+                  </div>
+                  <div className="text-sm opacity-70" style={{ color: 'var(--foreground)' }}>
+                    {peopleCount === 1 ? 'person' : 'people'}
+                  </div>
+                </div>
+              ) : (
+                <div className="mb-6">
+                  <div className="text-6xl font-bold mb-2 opacity-50" style={{ color: 'var(--foreground)' }}>
+                    --
+                  </div>
+                  <div className="text-sm opacity-70" style={{ color: 'var(--foreground)' }}>
+                    waiting for analysis...
+                  </div>
+                </div>
+              )}
+
+              {currentSummary && (
+                <div className="mt-4">
+                  <div className="text-xs font-medium mb-2 opacity-70" style={{ color: 'var(--foreground)' }}>
+                    Summary:
+                  </div>
+                  <div className="text-sm leading-relaxed" style={{ color: 'var(--foreground)' }}>
+                    {currentSummary}
+                  </div>
+                </div>
+              )}
             </div>
           )}
         </div>

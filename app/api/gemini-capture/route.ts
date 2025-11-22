@@ -84,12 +84,44 @@ export async function POST(request: NextRequest) {
     }
 
     const data = await response.json();
-    const summary = data.candidates?.[0]?.content?.parts?.[0]?.text?.trim() || 'No summary generated';
-    console.log(`✅ Gemini analysis complete. Summary length: ${summary.length} characters`);
+    const responseText = data.candidates?.[0]?.content?.parts?.[0]?.text?.trim() || 'No summary generated';
+    console.log(`✅ Gemini analysis complete. Response length: ${responseText.length} characters`);
+
+    // Parse JSON from response text
+    let peopleCount: number = 0;
+    let summary: string = 'No summary available';
+    
+    try {
+      // Try to extract JSON from the response (it might be wrapped in markdown code blocks)
+      let jsonText = responseText;
+      
+      // Remove markdown code blocks if present
+      const jsonMatch = responseText.match(/```json\s*([\s\S]*?)\s*```/);
+      if (jsonMatch) {
+        jsonText = jsonMatch[1];
+      } else {
+        // Try to find JSON object directly
+        const directJsonMatch = responseText.match(/\{[\s\S]*\}/);
+        if (directJsonMatch) {
+          jsonText = directJsonMatch[0];
+        }
+      }
+      
+      const parsed = JSON.parse(jsonText);
+      peopleCount = typeof parsed.peopleCount === 'number' ? parsed.peopleCount : 0;
+      summary = typeof parsed.summary === 'string' ? parsed.summary : 'No summary available';
+      
+      console.log(`✅ Parsed JSON: peopleCount=${peopleCount}, summary length=${summary.length}`);
+    } catch (parseError) {
+      console.error('❌ Failed to parse JSON from Gemini response:', parseError);
+      console.error('Response text:', responseText);
+      // Fallback: try to extract just the summary if JSON parsing fails
+      summary = responseText;
+    }
 
     // Format timestamp for summary
     const summaryTimestamp = timestamp.toISOString();
-    const summaryLine = `${summaryTimestamp} - ${summary}\n\n`;
+    const summaryLine = `${summaryTimestamp} - ${JSON.stringify({ peopleCount, summary })}\n\n`;
 
     // Append to gemini-summary.txt in the root directory
     const summaryPath = join(projectRoot, 'gemini-summary.txt');
@@ -118,6 +150,7 @@ export async function POST(request: NextRequest) {
       success: true, 
       filename,
       path: filePath,
+      peopleCount,
       summary,
       timestamp: summaryTimestamp
     });
