@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useRef, useEffect, useCallback } from "react";
+import Link from 'next/link';
 
 // Get WebSocket URL from environment or auto-detect
 function getWebSocketURL(): string {
@@ -127,9 +128,9 @@ export default function Output() {
             const inputId = input.id;
             if (!peerConnectionsRef.current.has(inputId) && ws.readyState === WebSocket.OPEN) {
               console.log(`Requesting offer from input: ${inputId}`);
-              ws.send(JSON.stringify({ 
-                type: "request-offer", 
-                inputId: inputId 
+              ws.send(JSON.stringify({
+                type: "request-offer",
+                inputId: inputId
               }));
             }
           });
@@ -408,7 +409,7 @@ export default function Output() {
   const captureAndAnalyzeWithGeminiFromStream = useCallback(async (stream: MediaStream, cameraId: number, inputId: string) => {
     // Use hidden video element for this stream
     let video = hiddenVideoElementsRef.current.get(inputId);
-    
+
     if (!video) {
       // Create hidden video element if it doesn't exist
       video = document.createElement('video');
@@ -424,7 +425,7 @@ export default function Output() {
       video.style.pointerEvents = 'none';
       document.body.appendChild(video);
       hiddenVideoElementsRef.current.set(inputId, video);
-      
+
       // Wait for video to be ready
       await new Promise<void>((resolve) => {
         video!.onloadedmetadata = () => {
@@ -534,14 +535,14 @@ export default function Output() {
   const captureAndAnalyzeWithGemini = useCallback(async () => {
     // Capture from all active input streams
     const activeStreams = Array.from(inputStreamsRef.current.entries());
-    
+
     if (activeStreams.length === 0) {
       console.log("No active streams for Gemini capture");
       return;
     }
 
     console.log(`📸 Capturing from ${activeStreams.length} device(s) for Gemini analysis...`);
-    
+
     // Capture from each device
     for (const [inputId, stream] of activeStreams) {
       const cameraId = inputToCameraIdRef.current.get(inputId) || 1;
@@ -812,22 +813,30 @@ export default function Output() {
   return (
     <div className="min-h-screen p-8 relative overflow-hidden" style={{ background: 'var(--background)' }}>
       <div className="w-full flex justify-center">
-        <div className="w-full max-w-[1200px] mx-auto">
+        <div className="w-full max-w-[1400px] mx-auto">
 
-        <div className="flex gap-6 items-start justify-center">
+        <div className="flex gap-4 items-start justify-center">
           <div
-            className="glass-card rounded-lg p-4 relative hover-glow"
+            className="glass-card rounded-lg p-3 relative hover-glow"
             style={{
-              width: '800px',
-              flexShrink: 0,
+              // Allow video card to grow and take most of the available width
+              flexGrow: 1,
+              minWidth: 0,
+              maxWidth: 'calc(100% - 340px)',
               // Make the video card fill the viewport height so user doesn't have to scroll
-              height: 'calc(100vh - 128px)',
+              height: 'calc(100vh - 112px)',
               display: 'flex',
               flexDirection: 'column',
               justifyContent: 'center',
               overflow: 'hidden',
             }}
           >
+            {/* View All button overlaid at top-center of the video card */}
+            <div className="absolute left-1/2 top-4 -translate-x-1/2 z-20">
+              <Link href="/output/view-all">
+                <button className="glass-button px-3 py-2 rounded-lg font-medium text-sm">View All Cameras</button>
+              </Link>
+            </div>
             {inputs.length > 1 && (
               <div className="absolute left-4 top-1/2 -translate-y-1/2 z-10">
                 <button
@@ -848,7 +857,7 @@ export default function Output() {
               autoPlay
               playsInline
               muted
-              className="w-full h-full rounded-lg object-contain transition-all duration-300"
+              className="w-full h-full rounded-lg object-cover transition-all duration-300"
               onClick={handlePlay}
               style={{
                 display: 'block',
@@ -931,16 +940,18 @@ export default function Output() {
 
           {/* Right-side info card: status, controls, counts, and analysis */}
           <div
-            className="glass-card rounded-lg p-6 hover-glow"
+            className="glass-card rounded-lg p-4 hover-glow"
             style={{
-              width: '360px',
+              width: '320px',
               flexShrink: 0,
               // Match the video card height and allow scrolling for overflow
-              height: 'calc(100vh - 128px)',
+              height: 'calc(100vh - 112px)',
               overflowY: 'auto',
             }}
           >
-            <h1 className="text-2xl font-medium mb-4" style={{ color: 'var(--foreground)' }}>Output</h1>
+            <div className="mb-4">
+              <h1 className="text-2xl font-medium" style={{ color: 'var(--foreground)' }}>Output</h1>
+            </div>
 
             <div className="mb-4">
               <span className={`text-sm font-medium px-3 py-1.5 rounded-lg glass ${isConnected ? 'text-[#10b981]' : 'text-[#ef4444]'}`}>
@@ -1040,7 +1051,7 @@ export default function Output() {
             <h3 className="text-sm font-medium mb-3" style={{ color: 'var(--foreground)' }}>
               Analysis History
             </h3>
-            
+
             <div className="space-y-2 max-h-64 overflow-y-auto">
               {analysisHistory.length > 0 ? (
                 analysisHistory.map((entry, index) => (
