@@ -8,7 +8,7 @@ function getWebSocketURL(): string {
   if (process.env.NEXT_PUBLIC_WS_URL) {
     return process.env.NEXT_PUBLIC_WS_URL;
   }
-  
+
   // Auto-detect: if we're on HTTPS, use WSS on the same hostname
   if (typeof window !== "undefined" && window.location.protocol === "https:") {
     const hostname = window.location.hostname;
@@ -19,7 +19,7 @@ function getWebSocketURL(): string {
     // For other HTTPS sites, assume WebSocket is on the same hostname
     return `wss://${hostname}:8080`;
   }
-  
+
   // Default: localhost for local development
   return "ws://localhost:8080";
 }
@@ -46,7 +46,9 @@ export default function Output() {
   const [currentInputIndex, setCurrentInputIndex] = useState(0);
   const [lastGeminiCaptureTime, setLastGeminiCaptureTime] = useState<string | null>(null);
   const [geminiCaptureCount, setGeminiCaptureCount] = useState(0);
-  const [peopleCount, setPeopleCount] = useState<number | null>(null);
+  // Store analysis data per camera ID
+  const cameraAnalysisRef = useRef<Map<number, { peopleCount: number; summary: string; timestamp: string }>>(new Map());
+  const [currentPeopleCount, setCurrentPeopleCount] = useState<number | null>(null);
   const [currentSummary, setCurrentSummary] = useState<string | null>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -60,8 +62,8 @@ export default function Output() {
 
   useEffect(() => {
     // Warn if on HTTPS but no explicit WebSocket URL is set
-    if (typeof window !== "undefined" && 
-        window.location.protocol === "https:" && 
+    if (typeof window !== "undefined" &&
+        window.location.protocol === "https:" &&
         !process.env.NEXT_PUBLIC_WS_URL) {
       console.warn(
         "⚠️ Running on HTTPS but NEXT_PUBLIC_WS_URL is not set. " +
@@ -69,7 +71,7 @@ export default function Output() {
         "with the WSS URL from your WebSocket tunnel (e.g., wss://xyz-456.trycloudflare.com)"
       );
     }
-    
+
     // Connect to signaling server
     const ws = new WebSocket(WS_URL);
     wsRef.current = ws;
@@ -88,7 +90,7 @@ export default function Output() {
           // Get current input IDs
           const currentInputIds = new Set(Array.from(inputStreamsRef.current.keys()));
           const newInputIds = new Set(data.inputs.map((input: { id: string }) => input.id));
-          
+
           // Find removed inputs and clean them up
           currentInputIds.forEach(inputId => {
             if (!newInputIds.has(inputId)) {
@@ -101,7 +103,7 @@ export default function Output() {
               // Note: We keep the camera ID mapping even after disconnect to maintain folder consistency
             }
           });
-          
+
           // Update list of available inputs
           const newInputs: InputStream[] = data.inputs.map((input: { id: string }) => ({
             id: input.id,
@@ -109,7 +111,7 @@ export default function Output() {
             peerConnection: peerConnectionsRef.current.get(input.id) || null,
           }));
           setInputs(newInputs);
-          
+
           // If current index is out of bounds, reset to 0
           if (currentInputIndex >= newInputs.length && newInputs.length > 0) {
             setCurrentInputIndex(0);
@@ -131,13 +133,13 @@ export default function Output() {
               if (event.streams[0]) {
                 const stream = event.streams[0];
                 inputStreamsRef.current.set(inputId, stream);
-                
+
                 // Assign camera ID (1, 2, 3, etc.) based on order
                 if (!inputToCameraIdRef.current.has(inputId)) {
                   const cameraId = inputToCameraIdRef.current.size + 1;
                   inputToCameraIdRef.current.set(inputId, cameraId);
                 }
-                
+
                 // Create hidden video element for this stream (for capturing)
                 if (!hiddenVideoElementsRef.current.has(inputId)) {
                   const hiddenVideo = document.createElement('video');
@@ -153,16 +155,16 @@ export default function Output() {
                   hiddenVideo.style.pointerEvents = 'none';
                   document.body.appendChild(hiddenVideo);
                   hiddenVideoElementsRef.current.set(inputId, hiddenVideo);
-                  
+
                   // Wait for video to be ready
                   hiddenVideo.onloadedmetadata = () => {
                     hiddenVideo.play().catch(console.error);
                   };
                 }
-                
+
                 // Update inputs state
                 setInputs(prev => {
-                  const updated = prev.map(inp => 
+                  const updated = prev.map(inp =>
                     inp.id === inputId ? { ...inp, stream } : inp
                   );
                   // If input doesn't exist, add it
@@ -224,13 +226,14 @@ export default function Output() {
         }
       } catch (err) {
         console.error("Error handling signaling message:", err);
-        setError("Failed to establish connection");
+        // Do not set a visible UI error for transient signaling parsing errors;
+        // keep console output for debugging.
       }
     };
 
     ws.onerror = (error) => {
       console.error("WebSocket error:", error);
-      setError("Failed to connect to signaling server");
+      // Avoid showing a persistent error banner — status is shown in the right card.
     };
 
     ws.onclose = () => {
@@ -284,7 +287,7 @@ export default function Output() {
   const captureFrameFromStream = useCallback(async (stream: MediaStream, cameraId: number, inputId: string) => {
     // Use hidden video element for this stream
     let video = hiddenVideoElementsRef.current.get(inputId);
-    
+
     if (!video) {
       // Create hidden video element if it doesn't exist
       video = document.createElement('video');
@@ -300,7 +303,7 @@ export default function Output() {
       video.style.pointerEvents = 'none';
       document.body.appendChild(video);
       hiddenVideoElementsRef.current.set(inputId, video);
-      
+
       // Wait for video to be ready
       await new Promise<void>((resolve) => {
         video!.onloadedmetadata = () => {
@@ -308,7 +311,7 @@ export default function Output() {
         };
       });
     }
-    
+
     // Check if video is ready
     if (video.readyState < 2 || video.videoWidth === 0 || video.videoHeight === 0) {
       console.log(`Video not ready for capture (camera ${cameraId})`);
@@ -319,7 +322,7 @@ export default function Output() {
     const canvas = document.createElement('canvas');
     canvas.width = video.videoWidth;
     canvas.height = video.videoHeight;
-    
+
     const ctx = canvas.getContext('2d');
     if (!ctx) {
       console.error("Failed to get canvas context");
@@ -361,7 +364,7 @@ export default function Output() {
   // Function to capture frames from all active cameras
   const captureFrame = useCallback(async () => {
     const activeStreams = Array.from(inputStreamsRef.current.entries());
-    
+
     if (activeStreams.length === 0) {
       console.log("No active streams to capture");
       return;
@@ -407,7 +410,7 @@ export default function Output() {
         };
       });
     }
-    
+
     // Check if video is ready
     if (video.readyState < 2 || video.videoWidth === 0 || video.videoHeight === 0) {
       console.log(`Video not ready for Gemini capture (camera ${cameraId})`);
@@ -418,7 +421,7 @@ export default function Output() {
     const canvas = document.createElement('canvas');
     canvas.width = video.videoWidth;
     canvas.height = video.videoHeight;
-    
+
     const ctx = canvas.getContext('2d');
     if (!ctx) {
       console.error("Failed to get canvas context for Gemini capture");
@@ -447,15 +450,33 @@ export default function Output() {
         const timestamp = new Date().toLocaleString();
         setLastGeminiCaptureTime(timestamp);
         setGeminiCaptureCount(prev => prev + 1);
-        
-        // Update people count and summary from the response
-        if (typeof result.peopleCount === 'number') {
-          setPeopleCount(result.peopleCount);
+
+        // Store analysis data for this specific camera
+        if (typeof result.peopleCount === 'number' && typeof result.summary === 'string') {
+          cameraAnalysisRef.current.set(cameraId, {
+            peopleCount: result.peopleCount,
+            summary: result.summary,
+            timestamp: timestamp
+          });
+
+          // Update displayed data immediately if this is the currently viewed camera
+          // Use functional updates to get current state
+          setCurrentInputIndex(currentIdx => {
+            setInputs(currentInputs => {
+              if (currentInputs.length > 0 && currentIdx < currentInputs.length) {
+                const currentInput = currentInputs[currentIdx];
+                const currentCameraId = inputToCameraIdRef.current.get(currentInput?.id || '');
+                if (currentCameraId === cameraId) {
+                  setCurrentPeopleCount(result.peopleCount);
+                  setCurrentSummary(result.summary);
+                }
+              }
+              return currentInputs;
+            });
+            return currentIdx;
+          });
         }
-        if (typeof result.summary === 'string') {
-          setCurrentSummary(result.summary);
-        }
-        
+
         console.log(`✅ Gemini capture saved for Device ${cameraId}: ${result.filename} at ${timestamp}`);
         console.log(`📝 People count: ${result.peopleCount}, Summary: ${result.summary}`);
       } else {
@@ -551,6 +572,33 @@ export default function Output() {
     }
   };
 
+  // Update displayed analysis data when switching cameras
+  useEffect(() => {
+    if (inputs.length > 0 && currentInputIndex < inputs.length) {
+      const currentInput = inputs[currentInputIndex];
+      if (currentInput) {
+        const currentCameraId = inputToCameraIdRef.current.get(currentInput.id);
+        if (currentCameraId) {
+          const analysis = cameraAnalysisRef.current.get(currentCameraId);
+          if (analysis) {
+            setCurrentPeopleCount(analysis.peopleCount);
+            setCurrentSummary(analysis.summary);
+          } else {
+            // No analysis data yet for this camera
+            setCurrentPeopleCount(null);
+            setCurrentSummary(null);
+          }
+        } else {
+          setCurrentPeopleCount(null);
+          setCurrentSummary(null);
+        }
+      }
+    } else {
+      setCurrentPeopleCount(null);
+      setCurrentSummary(null);
+    }
+  }, [inputs, currentInputIndex]);
+
   // Restart capture interval when interval option changes
   useEffect(() => {
     if (hasStream && captureIntervalRef.current !== null) {
@@ -576,11 +624,11 @@ export default function Output() {
     const checkVideoStream = () => {
       if (videoRef.current) {
         const video = videoRef.current;
-        const hasVideoStream = video.srcObject !== null && 
-                              video.readyState >= 2 && 
-                              video.videoWidth > 0 && 
+        const hasVideoStream = video.srcObject !== null &&
+                              video.readyState >= 2 &&
+                              video.videoWidth > 0 &&
                               video.videoHeight > 0;
-        
+
         if (hasVideoStream && !hasStream) {
           console.log("Detected video stream (fallback detection)");
           setHasStream(true);
@@ -626,7 +674,7 @@ export default function Output() {
   // Switch to a different input
   const switchToInput = (index: number) => {
     if (index < 0 || index >= inputs.length) return;
-    
+
     const input = inputs[index];
     if (input && input.stream && videoRef.current) {
       videoRef.current.srcObject = input.stream;
@@ -654,70 +702,23 @@ export default function Output() {
 
   return (
     <div className="min-h-screen p-8 relative overflow-hidden" style={{ background: 'var(--background)' }}>
-      <div className="max-w-4xl mx-auto">
-        <h1 className="text-2xl mb-6 font-medium" style={{ color: 'var(--foreground)' }}>Output</h1>
-        
-        <div className="mb-4 flex gap-4 items-center flex-wrap">
-          <span className={`text-sm font-medium px-3 py-1.5 rounded-lg glass ${isConnected ? 'text-[#10b981]' : 'text-[#ef4444]'}`}>
-            {isConnected 
-              ? (hasStream ? "Connected - Stream active" : "Connected - Waiting for stream...")
-              : "Disconnected"}
-          </span>
-          
-          {hasStream && (
-            <div className="flex items-center gap-2">
-              <label htmlFor="capture-interval-select" className="text-sm font-medium" style={{ color: 'var(--foreground)' }}>
-                Capture Interval:
-              </label>
-              <select
-                id="capture-interval-select"
-                value={captureInterval === null ? "never" : captureInterval}
-                onChange={(e) => {
-                  const value = e.target.value;
-                  setCaptureInterval(value === "never" ? null : (parseInt(value) as IntervalOption));
-                }}
-                className="glass-button px-3 py-2 rounded-lg font-medium text-sm"
-                style={{ color: 'var(--foreground)' }}
-              >
-                <option value="5">5 seconds</option>
-                <option value="10">10 seconds</option>
-                <option value="30">30 seconds</option>
-                <option value="60">60 seconds</option>
-                <option value="never">Never</option>
-              </select>
-            </div>
-          )}
-          
-          {videoRef.current?.srcObject && (
-            <>
-              <span className="text-sm font-medium px-3 py-1.5 rounded-lg glass text-blue-400">
-                📸 Auto-capture: {captureCount} saved
-              </span>
-              <span className="text-sm font-medium px-3 py-1.5 rounded-lg glass text-purple-400">
-                🤖 Gemini: {geminiCaptureCount} analyzed
-              </span>
-            </>
-          )}
-          {lastCaptureTime && (
-            <span className="text-xs px-2 py-1 rounded glass opacity-70">
-              Last capture: {lastCaptureTime}
-            </span>
-          )}
-          {lastGeminiCaptureTime && (
-            <span className="text-xs px-2 py-1 rounded glass opacity-70">
-              Last Gemini: {lastGeminiCaptureTime}
-            </span>
-          )}
-        </div>
+      <div className="w-full flex justify-center">
+        <div className="w-full max-w-[1200px] mx-auto">
 
-        {error && (
-          <div className="mb-4 text-[#ef4444] text-sm glass rounded-lg px-4 py-3 hover-glow">
-            {error}
-          </div>
-        )}
-
-        <div className="flex gap-6 items-start">
-          <div className="glass-card rounded-lg p-4 relative hover-glow" style={{ width: '800px', flexShrink: 0 }}>
+        <div className="flex gap-6 items-start justify-center">
+          <div
+            className="glass-card rounded-lg p-4 relative hover-glow"
+            style={{
+              width: '800px',
+              flexShrink: 0,
+              // Make the video card fill the viewport height so user doesn't have to scroll
+              height: 'calc(100vh - 128px)',
+              display: 'flex',
+              flexDirection: 'column',
+              justifyContent: 'center',
+              overflow: 'hidden',
+            }}
+          >
             {inputs.length > 1 && (
               <div className="absolute left-4 top-1/2 -translate-y-1/2 z-10">
                 <button
@@ -729,16 +730,17 @@ export default function Output() {
                 </button>
               </div>
             )}
-            
+
             <video
               ref={videoRef}
               autoPlay
               playsInline
               muted
-              className="w-full rounded-lg"
+              className="w-full h-full rounded-lg object-contain"
               onClick={handlePlay}
+              style={{ display: 'block' }}
             />
-            
+
             {inputs.length > 1 && (
               <div className="absolute right-4 top-1/2 -translate-y-1/2 z-10">
                 <button
@@ -760,7 +762,7 @@ export default function Output() {
                 </div>
               </div>
             )}
-            
+
             {needsUserInteraction && (
               <div className="absolute inset-0 flex items-center justify-center glass rounded-lg">
                 <button
@@ -773,47 +775,78 @@ export default function Output() {
             )}
           </div>
 
-          {/* Gemini Analysis Display */}
-          {hasStream && (
-            <div className="glass-card rounded-lg p-6 hover-glow" style={{ width: '350px', flexShrink: 0 }}>
-              <h2 className="text-lg font-medium mb-4" style={{ color: 'var(--foreground)' }}>
-                Live Analysis
-              </h2>
-              
-              {peopleCount !== null ? (
-                <div className="mb-6">
-                  <div className="text-6xl font-bold mb-2" style={{ color: 'var(--accent)' }}>
-                    {peopleCount}
-                  </div>
-                  <div className="text-sm opacity-70" style={{ color: 'var(--foreground)' }}>
-                    {peopleCount === 1 ? 'person' : 'people'}
-                  </div>
-                </div>
-              ) : (
-                <div className="mb-6">
-                  <div className="text-6xl font-bold mb-2 opacity-50" style={{ color: 'var(--foreground)' }}>
-                    --
-                  </div>
-                  <div className="text-sm opacity-70" style={{ color: 'var(--foreground)' }}>
-                    waiting for analysis...
-                  </div>
-                </div>
-              )}
+          {/* Right-side info card: status, controls, counts, and analysis */}
+          <div
+            className="glass-card rounded-lg p-6 hover-glow"
+            style={{
+              width: '360px',
+              flexShrink: 0,
+              // Match the video card height and allow scrolling for overflow
+              height: 'calc(100vh - 128px)',
+              overflowY: 'auto',
+            }}
+          >
+            <h1 className="text-2xl font-medium mb-4" style={{ color: 'var(--foreground)' }}>Output</h1>
 
-              {currentSummary && (
-                <div className="mt-4">
-                  <div className="text-xs font-medium mb-2 opacity-70" style={{ color: 'var(--foreground)' }}>
-                    Summary:
-                  </div>
-                  <div className="text-sm leading-relaxed" style={{ color: 'var(--foreground)' }}>
-                    {currentSummary}
-                  </div>
-                </div>
-              )}
+            <div className="mb-4">
+              <span className={`text-sm font-medium px-3 py-1.5 rounded-lg glass ${isConnected ? 'text-[#10b981]' : 'text-[#ef4444]'}`}>
+                {isConnected ? (hasStream ? 'Connected - Stream active' : 'Connected - Waiting for stream...') : 'Disconnected'}
+              </span>
             </div>
-          )}
+
+            <div className="mb-4">
+              <label htmlFor="capture-interval-select" className="text-sm font-medium block mb-2" style={{ color: 'var(--foreground)' }}>
+                Capture Interval
+              </label>
+              <select
+                id="capture-interval-select"
+                value={captureInterval === null ? 'never' : captureInterval}
+                onChange={(e) => {
+                  const value = e.target.value;
+                  setCaptureInterval(value === 'never' ? null : (parseInt(value) as IntervalOption));
+                }}
+                className="glass-button px-3 py-2 rounded-lg font-medium text-sm w-full"
+                style={{ color: 'var(--foreground)' }}
+              >
+                <option value="5">5 seconds</option>
+                <option value="10">10 seconds</option>
+                <option value="30">30 seconds</option>
+                <option value="60">60 seconds</option>
+                <option value="never">Never</option>
+              </select>
+            </div>
+
+            <div className="mb-4 flex flex-col gap-2">
+              <div className="text-sm font-medium px-3 py-1.5 rounded-lg glass text-blue-400">📸 Auto-capture: {captureCount} saved</div>
+              <div className="text-sm font-medium px-3 py-1.5 rounded-lg glass text-purple-400">🤖 Gemini: {geminiCaptureCount} analyzed</div>
+              {lastCaptureTime && <div className="text-xs px-2 py-1 rounded glass opacity-70">Last capture: {lastCaptureTime}</div>}
+              {lastGeminiCaptureTime && <div className="text-xs px-2 py-1 rounded glass opacity-70">Last Gemini: {lastGeminiCaptureTime}</div>}
+            </div>
+
+            <hr className="my-3 border-t border-gray-200/10" />
+
+            <h2 className="text-lg font-medium mb-3" style={{ color: 'var(--foreground)' }}>
+              Live Analysis {inputs.length > 0 && currentInputIndex < inputs.length ? `(Camera ${currentInputIndex + 1})` : ''}
+            </h2>
+            {currentPeopleCount !== null ? (
+              <div className="mb-4">
+                <div className="text-5xl font-bold mb-1" style={{ color: 'var(--accent)' }}>{currentPeopleCount}</div>
+                <div className="text-sm opacity-70" style={{ color: 'var(--foreground)' }}>{currentPeopleCount === 1 ? 'person' : 'people'}</div>
+              </div>
+            ) : (
+              <div className="mb-4">
+                <div className="text-5xl font-bold mb-1 opacity-50" style={{ color: 'var(--foreground)' }}>--</div>
+                <div className="text-sm opacity-70" style={{ color: 'var(--foreground)' }}>waiting for analysis...</div>
+              </div>
+            )}
+
+            {currentSummary && (
+              <div className="mt-2 text-sm leading-relaxed" style={{ color: 'var(--foreground)' }}>{currentSummary}</div>
+            )}
+          </div>
         </div>
       </div>
     </div>
+  </div>
   );
 }
