@@ -7,7 +7,11 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "server": "node server.js"
+    "server": "node server.js",
+    "tunnel:quick": "cloudflared tunnel --url http://localhost:3000",
+    "tunnel:ws": "cloudflared tunnel --url http://localhost:8080",
+    "tunnel:setup": "bash cloudflare-setup.sh",
+    "tunnel:run": "cloudflared tunnel run secruxity"
   },
   "dependencies": {
     "next": "16.0.3",

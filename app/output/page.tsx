@@ -2,7 +2,29 @@
 
 import { useState, useRef, useEffect } from "react";
 
-const WS_URL = process.env.NEXT_PUBLIC_WS_URL || "ws://localhost:8080";
+// Get WebSocket URL from environment or auto-detect
+function getWebSocketURL(): string {
+  // If explicitly set, use it
+  if (process.env.NEXT_PUBLIC_WS_URL) {
+    return process.env.NEXT_PUBLIC_WS_URL;
+  }
+  
+  // Auto-detect: if we're on HTTPS, use WSS on the same hostname
+  if (typeof window !== "undefined" && window.location.protocol === "https:") {
+    const hostname = window.location.hostname;
+    // If it's a Cloudflare tunnel (trycloudflare.com), use the same hostname for WSS
+    if (hostname.includes("trycloudflare.com") || hostname.includes("cfargotunnel.com")) {
+      return `wss://${hostname}`;
+    }
+    // For other HTTPS sites, assume WebSocket is on the same hostname
+    return `wss://${hostname}:8080`;
+  }
+  
+  // Default: localhost for local development
+  return "ws://localhost:8080";
+}
+
+const WS_URL = getWebSocketURL();
 
 export default function Output() {
   const [isConnected, setIsConnected] = useState(false);
@@ -14,6 +36,17 @@ export default function Output() {
   const wsRef = useRef<WebSocket | null>(null);
 
   useEffect(() => {
+    // Warn if on HTTPS but no explicit WebSocket URL is set
+    if (typeof window !== "undefined" && 
+        window.location.protocol === "https:" && 
+        !process.env.NEXT_PUBLIC_WS_URL) {
+      console.warn(
+        "⚠️ Running on HTTPS but NEXT_PUBLIC_WS_URL is not set. " +
+        "If using Cloudflare tunnels with separate URLs, set NEXT_PUBLIC_WS_URL in .env.local " +
+        "with the WSS URL from your WebSocket tunnel (e.g., wss://xyz-456.trycloudflare.com)"
+      );
+    }
+    
     // Connect to signaling server
     const ws = new WebSocket(WS_URL);
     wsRef.current = ws;

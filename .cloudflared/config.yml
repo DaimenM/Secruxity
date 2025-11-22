@@ -1,0 +1,29 @@
+# Cloudflare Tunnel Configuration
+# This file configures the tunnel to route traffic to your local services
+#
+# For quick testing (ephemeral tunnels), use:
+#   cloudflared tunnel --url http://localhost:3000
+#   cloudflared tunnel --url http://localhost:8080
+#
+# For production (named tunnels), use this config file:
+#   cloudflared tunnel run YOUR_TUNNEL_NAME
+#
+# To create a named tunnel:
+#   1. Install cloudflared: brew install cloudflare/cloudflare/cloudflared
+#   2. Login: cloudflared tunnel login
+#   3. Create tunnel: cloudflared tunnel create secruxity
+#   4. Update tunnel ID below and run: cloudflared tunnel run secruxity
+
+# Replace YOUR_TUNNEL_ID with the ID from: cloudflared tunnel list
+# tunnel: YOUR_TUNNEL_ID
+# credentials-file: /Users/YOUR_USERNAME/.cloudflared/YOUR_TUNNEL_ID.json
+
+ingress:
+  # Route Next.js app (HTTPS)
+  - hostname: app.secruxity.local
+    service: http://localhost:3000
+  # Route WebSocket signaling server (WSS)
+  - hostname: ws.secruxity.local
+    service: http://localhost:8080
+  # Catch-all for unmatched routes
+  - service: http_status:404
