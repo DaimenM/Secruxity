@@ -7,6 +7,8 @@ const WS_URL = process.env.NEXT_PUBLIC_WS_URL || "ws://localhost:8080";
 export default function Output() {
   const [isConnected, setIsConnected] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [needsUserInteraction, setNeedsUserInteraction] = useState(false);
+  const [hasStream, setHasStream] = useState(false);
   const videoRef = useRef<HTMLVideoElement>(null);
   const peerConnectionRef = useRef<RTCPeerConnection | null>(null);
   const wsRef = useRef<WebSocket | null>(null);
@@ -38,8 +40,10 @@ export default function Output() {
             pc.ontrack = (event) => {
               if (videoRef.current && event.streams[0]) {
                 videoRef.current.srcObject = event.streams[0];
+                setHasStream(true);
                 videoRef.current.play().catch((err) => {
                   console.error("Error playing video:", err);
+                  setNeedsUserInteraction(true);
                 });
               }
             };
@@ -110,6 +114,17 @@ export default function Output() {
     };
   }, []);
 
+  const handlePlay = async () => {
+    if (videoRef.current) {
+      try {
+        await videoRef.current.play();
+        setNeedsUserInteraction(false);
+      } catch (err) {
+        console.error("Error playing video:", err);
+      }
+    }
+  };
+
   return (
     <div className="min-h-screen p-8">
       <div className="max-w-4xl mx-auto">
@@ -117,7 +132,9 @@ export default function Output() {
         
         <div className="mb-4">
           <span className={`text-sm ${isConnected ? 'text-green-600' : 'text-red-600'}`}>
-            {isConnected ? "Connected - Waiting for stream..." : "Disconnected"}
+            {isConnected 
+              ? (hasStream ? "Connected - Stream active" : "Connected - Waiting for stream...")
+              : "Disconnected"}
           </span>
         </div>
 
@@ -127,13 +144,25 @@ export default function Output() {
           </div>
         )}
 
-        <div className="border border-gray-300 rounded bg-gray-100 p-4">
+        <div className="border border-gray-300 rounded bg-gray-100 p-4 relative">
           <video
             ref={videoRef}
             autoPlay
             playsInline
+            muted
             className="w-full max-w-2xl rounded"
+            onClick={handlePlay}
           />
+          {needsUserInteraction && (
+            <div className="absolute inset-0 flex items-center justify-center bg-gray-900 bg-opacity-50 rounded">
+              <button
+                onClick={handlePlay}
+                className="px-6 py-3 bg-gray-200 text-gray-800 rounded hover:bg-gray-300 transition-colors"
+              >
+                Click to Play
+              </button>
+            </div>
+          )}
         </div>
       </div>
     </div>

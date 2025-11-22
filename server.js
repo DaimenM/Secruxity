@@ -1,6 +1,23 @@
 const { WebSocketServer } = require('ws');
+const os = require('os');
 
-const wss = new WebSocketServer({ port: 8080 });
+const PORT = 8080;
+const wss = new WebSocketServer({ host: '0.0.0.0', port: PORT });
+
+// Get local IP address
+function getLocalIP() {
+  const interfaces = os.networkInterfaces();
+  for (const name of Object.keys(interfaces)) {
+    for (const iface of interfaces[name]) {
+      if (iface.family === 'IPv4' && !iface.internal) {
+        return iface.address;
+      }
+    }
+  }
+  return 'localhost';
+}
+
+const localIP = getLocalIP();
 
 const clients = {
   input: null,
@@ -56,5 +73,8 @@ wss.on('connection', (ws) => {
   });
 });
 
-console.log('WebSocket signaling server running on ws://localhost:8080');
+console.log('WebSocket signaling server running:');
+console.log(`  Local:   ws://localhost:${PORT}`);
+console.log(`  Network: ws://${localIP}:${PORT}`);
+console.log('\nUse the Network address on both devices.');
 
