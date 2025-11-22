@@ -1,0 +1,141 @@
+================================================================================
+SECRUXITY PROJECT SETUP LOG
+================================================================================
+Date: November 22, 2025
+Time: 12:11 AM
+
+================================================================================
+1. NPM DEPENDENCIES INSTALLATION
+================================================================================
+
+Command executed:
+  npm install
+
+Status: ✅ Completed successfully
+Result: All 362 packages installed, 0 vulnerabilities found
+
+================================================================================
+2. SERVICES STARTED
+================================================================================
+
+2.1 Next.js Development Server
+  Command: npm run dev
+  Port: 3000
+  Host: 0.0.0.0
+  Status: ✅ Running in background
+
+2.2 WebSocket Signaling Server
+  Command: npm run server
+  Port: 8080
+  Status: ✅ Running in background
+
+================================================================================
+3. CLOUDFLARE TUNNELS SETUP
+================================================================================
+
+3.1 Next.js Application Tunnel
+  Command: npm run tunnel:quick
+  Local URL: http://localhost:3000
+  Public HTTPS URL: https://centered-declare-vendor-psychology.trycloudflare.com
+  Status: ✅ Active and running
+
+3.2 WebSocket Server Tunnel
+  Command: npm run tunnel:ws
+  Local URL: http://localhost:8080
+  Public HTTPS URL: https://behavioral-boss-painted-interest.trycloudflare.com
+  Public WSS URL: wss://behavioral-boss-painted-interest.trycloudflare.com
+  Status: ✅ Active and running
+
+================================================================================
+4. ENVIRONMENT CONFIGURATION
+================================================================================
+
+File created: .env.local
+
+Contents:
+  NEXT_PUBLIC_WS_URL=wss://behavioral-boss-painted-interest.trycloudflare.com
+
+Status: ✅ Created and configured
+
+================================================================================
+5. DEVICE LINKS
+================================================================================
+
+Device A (Input Device):
+  https://centered-declare-vendor-psychology.trycloudflare.com/input
+
+Device B (Output Device):
+  https://centered-declare-vendor-psychology.trycloudflare.com/output
+
+================================================================================
+6. ALL COMMANDS EXECUTED (IN ORDER)
+================================================================================
+
+1. npm install
+2. npm run dev (background)
+3. npm run server (background)
+4. npm run tunnel:quick (background)
+5. npm run tunnel:ws (background)
+6. echo "NEXT_PUBLIC_WS_URL=wss://behavioral-boss-painted-interest.trycloudflare.com" > .env.local
+
+================================================================================
+7. RUNNING PROCESSES
+================================================================================
+
+All services verified as running:
+  ✅ Next.js dev server (port 3000)
+  ✅ WebSocket server (port 8080)
+  ✅ Cloudflare tunnel for Next.js (port 3000)
+  ✅ Cloudflare tunnel for WebSocket (port 8080)
+
+================================================================================
+8. PROJECT STRUCTURE
+================================================================================
+
+Main Application:
+  - Next.js app running on port 3000
+  - WebSocket signaling server on port 8080
+  - Input page: /input
+  - Output page: /output
+
+Tunnel Configuration:
+  - Next.js tunnel exposes the main application via HTTPS
+  - WebSocket tunnel exposes the signaling server via WSS
+  - Both tunnels are ephemeral (quick tunnels) from trycloudflare.com
+
+================================================================================
+9. IMPORTANT NOTES
+================================================================================
+
+⚠️  These are ephemeral tunnels - they will expire when the cloudflared 
+    processes are stopped. The URLs are temporary.
+
+⚠️  If you need to restart Next.js to pick up the new environment variable,
+    you can stop and restart the dev server.
+
+⚠️  To stop all services, you can use:
+    pkill -f "next dev" && pkill -f "node server" && pkill -f "cloudflared tunnel"
+
+⚠️  For production use, consider setting up named tunnels with your own 
+    domain following the CLOUDFLARE.md guide.
+
+================================================================================
+10. QUICK REFERENCE
+================================================================================
+
+Main App URL:
+  https://centered-declare-vendor-psychology.trycloudflare.com
+
+WebSocket URL (WSS):
+  wss://behavioral-boss-painted-interest.trycloudflare.com
+
+Device A (Input):
+  https://centered-declare-vendor-psychology.trycloudflare.com/input
+
+Device B (Output):
+  https://centered-declare-vendor-psychology.trycloudflare.com/output
+
+================================================================================
+END OF SETUP LOG
+================================================================================
+
