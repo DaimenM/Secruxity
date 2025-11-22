@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useRef, useEffect } from "react";
+import Link from 'next/link';
 
 // Get WebSocket URL from environment or auto-detect
 function getWebSocketURL(): string {
@@ -8,7 +9,7 @@ function getWebSocketURL(): string {
   if (process.env.NEXT_PUBLIC_WS_URL) {
     return process.env.NEXT_PUBLIC_WS_URL;
   }
-  
+
   // Auto-detect: if we're on HTTPS, use WSS on the same hostname
   if (typeof window !== "undefined" && window.location.protocol === "https:") {
     const hostname = window.location.hostname;
@@ -19,7 +20,7 @@ function getWebSocketURL(): string {
     // For other HTTPS sites, assume WebSocket is on the same hostname
     return `wss://${hostname}:8080`;
   }
-  
+
   // Default: localhost for local development
   return "ws://localhost:8080";
 }
@@ -41,8 +42,8 @@ export default function Input() {
 
   useEffect(() => {
     // Warn if on HTTPS but no explicit WebSocket URL is set
-    if (typeof window !== "undefined" && 
-        window.location.protocol === "https:" && 
+    if (typeof window !== "undefined" &&
+        window.location.protocol === "https:" &&
         !process.env.NEXT_PUBLIC_WS_URL) {
       console.warn(
         "⚠️ Running on HTTPS but NEXT_PUBLIC_WS_URL is not set. " +
@@ -50,7 +51,7 @@ export default function Input() {
         "with the WSS URL from your WebSocket tunnel (e.g., wss://xyz-456.trycloudflare.com)"
       );
     }
-    
+
     // Connect to signaling server
     const ws = new WebSocket(WS_URL);
     wsRef.current = ws;
@@ -146,7 +147,8 @@ export default function Input() {
 
     ws.onerror = (error) => {
       console.error("WebSocket error:", error);
-      setError("Failed to connect to signaling server");
+      // Suppress persistent error message in UI; keep console logging for debugging
+      // setError("Failed to connect to signaling server");
     };
 
     ws.onclose = () => {
@@ -166,7 +168,7 @@ export default function Input() {
         const wakeLock = await (navigator as any).wakeLock.request('screen');
         wakeLockRef.current = wakeLock;
         console.log('Wake lock acquired - device will stay awake');
-        
+
         // Handle wake lock release (e.g., user switches tabs, battery saver)
         wakeLock.addEventListener('release', () => {
           console.log('Wake lock released');
@@ -355,7 +357,12 @@ export default function Input() {
   return (
     <div className="min-h-screen p-8 relative overflow-hidden" style={{ background: 'var(--background)' }}>
       <div className="max-w-4xl mx-auto">
-        <h1 className="text-2xl mb-6 font-medium" style={{ color: 'var(--foreground)' }}>Input</h1>
+        <div className="flex items-center justify-between mb-6">
+          <h1 className="text-2xl font-medium" style={{ color: 'var(--foreground)' }}>Input</h1>
+          <Link href="/">
+            <button className="glass-button px-4 py-2 rounded-lg text-sm">Back</button>
+          </Link>
+        </div>
 
         <div className="mb-4 flex gap-4 items-center flex-wrap">
           <button
@@ -370,23 +377,32 @@ export default function Input() {
           </span>
         </div>
 
+        {/* Persistent error banner suppressed to avoid confusing users
         {error && (
           <div className="mb-4 text-[#ef4444] text-sm glass rounded-lg px-4 py-3 hover-glow">
             {error}
           </div>
-        )}
+        )} */}
 
         <div className="glass-card rounded-lg p-4 hover-glow">
           {isStreaming ? (
-            <video
-              ref={videoRef}
-              autoPlay
-              playsInline
-              muted
-              className="w-full max-w-2xl rounded-lg"
-            />
+            <div className="relative w-full rounded-lg overflow-hidden bg-black" style={{ aspectRatio: '16/9' }}>
+              <video
+                ref={videoRef}
+                autoPlay
+                playsInline
+                muted
+                className="w-full h-full object-cover"
+              />
+
+              {/* Live badge and input id overlay */}
+              <div className="absolute left-3 top-3 px-3 py-1 rounded-full bg-[#10b981] text-black text-xs font-medium">LIVE</div>
+              {inputId && (
+                <div className="absolute right-3 top-3 px-2 py-1 rounded bg-black/50 text-xs font-mono" style={{ color: 'var(--foreground)' }}>{inputId}</div>
+              )}
+            </div>
           ) : (
-            <div className="w-full max-w-2xl aspect-video rounded-lg flex items-center justify-center glass" style={{ background: 'var(--background)' }}>
+            <div className="w-full rounded-lg aspect-video flex items-center justify-center glass" style={{ background: 'var(--background)' }}>
               <p style={{ color: 'var(--foreground)', opacity: 0.6 }}>Camera off</p>
             </div>
           )}
