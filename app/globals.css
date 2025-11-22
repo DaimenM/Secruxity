@@ -85,7 +85,9 @@ button, input, select, textarea {
 .glass-button::before {
   content: '';
   position: absolute;
-  inset: -2px;
+  /* Fill the full button area with the animated gradient; the inner ::after
+     element will inset to create a visible gradient border. */
+  inset: 0;
   border-radius: 0.5rem;
   background: linear-gradient(135deg, var(--gradient-1), var(--gradient-2), var(--gradient-3), var(--gradient-4), var(--gradient-1));
   background-size: 300% 300%;
@@ -96,9 +98,12 @@ button, input, select, textarea {
 .glass-button::after {
   content: '';
   position: absolute;
-  inset: 0;
+    /* Inset the inner background so the gradient from ::before reads as a border.
+      Increase inset to make the border thicker and keep the interior fully opaque
+      so no gradient shows through. */
+    inset: 4px;
   border-radius: calc(0.5rem - 2px);
-  background: var(--button-bg);
+    background: var(--button-bg);
   backdrop-filter: blur(20px) saturate(180%);
   -webkit-backdrop-filter: blur(20px) saturate(180%);
   z-index: -1;

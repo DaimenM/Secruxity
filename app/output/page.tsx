@@ -8,7 +8,7 @@ function getWebSocketURL(): string {
   if (process.env.NEXT_PUBLIC_WS_URL) {
     return process.env.NEXT_PUBLIC_WS_URL;
   }
-  
+
   // Auto-detect: if we're on HTTPS, use WSS on the same hostname
   if (typeof window !== "undefined" && window.location.protocol === "https:") {
     const hostname = window.location.hostname;
@@ -19,12 +19,13 @@ function getWebSocketURL(): string {
     // For other HTTPS sites, assume WebSocket is on the same hostname
     return `wss://${hostname}:8080`;
   }
-  
+
   // Default: localhost for local development
   return "ws://localhost:8080";
 }
 
 const WS_URL = getWebSocketURL();
+console.debug("WS_URL used by output page:", WS_URL);
 
 type IntervalOption = 5 | 10 | 30 | 60 | null;
 
@@ -44,8 +45,8 @@ export default function Output() {
 
   useEffect(() => {
     // Warn if on HTTPS but no explicit WebSocket URL is set
-    if (typeof window !== "undefined" && 
-        window.location.protocol === "https:" && 
+    if (typeof window !== "undefined" &&
+        window.location.protocol === "https:" &&
         !process.env.NEXT_PUBLIC_WS_URL) {
       console.warn(
         "⚠️ Running on HTTPS but NEXT_PUBLIC_WS_URL is not set. " +
@@ -53,7 +54,7 @@ export default function Output() {
         "with the WSS URL from your WebSocket tunnel (e.g., wss://xyz-456.trycloudflare.com)"
       );
     }
-    
+
     // Connect to signaling server
     const ws = new WebSocket(WS_URL);
     wsRef.current = ws;
@@ -78,17 +79,38 @@ export default function Output() {
 
             // Handle incoming stream
             pc.ontrack = (event) => {
-              if (videoRef.current && event.streams[0]) {
-                videoRef.current.srcObject = event.streams[0];
+              if (!videoRef.current || !event.streams[0]) return;
+
+              // Avoid re-assigning the same stream which can trigger load interruptions
+              const incomingStream = event.streams[0];
+              if (videoRef.current.srcObject !== incomingStream) {
+                videoRef.current.srcObject = incomingStream;
                 setHasStream(true);
-                videoRef.current.play().catch((err) => {
-                  console.error("Error playing video:", err);
-                  setNeedsUserInteraction(true);
-                });
-                
-                // Start capturing frames every minute once stream is active
-                startCaptureInterval();
               }
+
+              // Try to play; AbortError can happen if src changes quickly.
+              const tryPlay = async (attempt = 0) => {
+                try {
+                  await videoRef.current!.play();
+                  setNeedsUserInteraction(false);
+                } catch (err: any) {
+                  console.error("Error playing video:", err);
+                  // If the error is an AbortError, retry a few times with small backoff
+                  const isAbort = err && (err.name === "AbortError" || /AbortError/.test(String(err)));
+                  if (isAbort && attempt < 3) {
+                    setTimeout(() => tryPlay(attempt + 1), 150 * (attempt + 1));
+                    return;
+                  }
+
+                  // If play is blocked (NotAllowedError) or still failing, request user interaction
+                  setNeedsUserInteraction(true);
+                }
+              };
+
+              tryPlay();
+
+              // Start capturing frames when stream is active
+              startCaptureInterval();
             };
 
             // Handle ICE candidates
@@ -171,7 +193,7 @@ export default function Output() {
     }
 
     const video = videoRef.current;
-    
+
     // Check if video is ready (more lenient check - don't require hasStream state)
     if (!video.srcObject || video.readyState < 2 || video.videoWidth === 0 || video.videoHeight === 0) {
       console.log("Video not ready for capture", {
@@ -186,11 +208,11 @@ export default function Output() {
     if (!canvasRef.current) {
       canvasRef.current = document.createElement('canvas');
     }
-    
+
     const canvas = canvasRef.current;
     canvas.width = video.videoWidth;
     canvas.height = video.videoHeight;
-    
+
     const ctx = canvas.getContext('2d');
     if (!ctx) {
       console.error("Failed to get canvas context");
@@ -275,11 +297,11 @@ export default function Output() {
     const checkVideoStream = () => {
       if (videoRef.current) {
         const video = videoRef.current;
-        const hasVideoStream = video.srcObject !== null && 
-                              video.readyState >= 2 && 
-                              video.videoWidth > 0 && 
+        const hasVideoStream = video.srcObject !== null &&
+                              video.readyState >= 2 &&
+                              video.videoWidth > 0 &&
                               video.videoHeight > 0;
-        
+
         if (hasVideoStream && !hasStream) {
           console.log("Detected video stream (fallback detection)");
           setHasStream(true);
@@ -322,17 +344,17 @@ export default function Output() {
   };
 
   return (
-    <div className="min-h-screen p-8 relative overflow-hidden" style={{ background: 'var(--background)' }}>
-      <div className="max-w-4xl mx-auto">
-        <h1 className="text-2xl mb-6 font-medium" style={{ color: 'var(--foreground)' }}>Output</h1>
-        
-        <div className="mb-4 flex gap-4 items-center flex-wrap">
+    <div className="min-h-screen p-8 relative overflow-hidden flex items-center justify-center" style={{ background: 'var(--background)' }}>
+      <div className="w-full max-w-4xl">
+        <h1 className="text-2xl mb-6 font-medium text-center" style={{ color: 'var(--foreground)' }}>Output</h1>
+
+        <div className="mb-4 flex gap-4 items-center justify-center flex-wrap">
           <span className={`text-sm font-medium px-3 py-1.5 rounded-lg glass ${isConnected ? 'text-[#10b981]' : 'text-[#ef4444]'}`}>
-            {isConnected 
+            {isConnected
               ? (hasStream ? "Connected - Stream active" : "Connected - Waiting for stream...")
               : "Disconnected"}
           </span>
-          
+
           {hasStream && (
             <div className="flex items-center gap-2">
               <label htmlFor="capture-interval-select" className="text-sm font-medium" style={{ color: 'var(--foreground)' }}>
@@ -356,7 +378,7 @@ export default function Output() {
               </select>
             </div>
           )}
-          
+
           {videoRef.current?.srcObject && (
             <span className="text-sm font-medium px-3 py-1.5 rounded-lg glass text-blue-400">
               📸 Auto-capture: {captureCount} saved
@@ -375,13 +397,13 @@ export default function Output() {
           </div>
         )}
 
-        <div className="glass-card rounded-lg p-4 relative hover-glow">
+        <div className="glass-card rounded-lg p-4 relative hover-glow mx-auto" style={{ maxWidth: '960px' }}>
           <video
             ref={videoRef}
             autoPlay
             playsInline
             muted
-            className="w-full max-w-2xl rounded-lg"
+            className="w-full rounded-lg mx-auto block max-h-[70vh]"
             onClick={handlePlay}
           />
           {needsUserInteraction && (
