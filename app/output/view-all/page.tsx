@@ -186,11 +186,12 @@ export default function ViewAll() {
 
       <div className="flex-1 overflow-hidden p-4 lg:p-6 pt-0 lg:pt-0">
         <div className="max-w-[1400px] mx-auto h-full">
-          <div className="grid gap-2 lg:gap-3 h-full" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gridAutoRows: 'min-content' }}>
+          <div className="grid gap-2 lg:gap-3 h-full" style={{ gridTemplateColumns: '1fr 1fr 1fr', gridAutoRows: 'minmax(180px, auto)' }}>
             {inputs.length === 0 && (
               <div className="col-span-full text-center opacity-60 text-sm py-12 rounded glass" style={{ color: 'var(--foreground)' }}>No cameras connected</div>
             )}
 
+<<<<<<< HEAD
             {inputs.map(inp => (
               <div key={inp.id} className="rounded-lg overflow-hidden glass-card relative flex flex-col" style={{ maxHeight: '100%' }}>
                 <div className="absolute left-2 top-2 z-20 px-1.5 py-0.5 rounded bg-black/40 text-[10px] font-mono" style={{ color: 'white' }}>{inp.id}</div>
@@ -226,6 +227,53 @@ export default function ViewAll() {
                 </div>
               </div>
             ))}
+=======
+            {inputs.map((inp, idx) => {
+              const placement = getGridPlacement(idx, inputs.length);
+              return (
+                <div
+                  key={inp.id}
+                  className="rounded-lg overflow-hidden glass-card relative flex flex-col"
+                  style={{
+                    gridColumn: placement.gridColumn,
+                    gridRow: placement.gridRow,
+                    maxHeight: '100%',
+                  }}
+                >
+                  <div className="absolute left-2 top-2 z-20 px-1.5 py-0.5 rounded bg-black/40 text-[10px] font-mono" style={{ color: 'white' }}>{inp.id}</div>
+                  <div className="absolute right-2 top-2 z-20 flex gap-1">
+                    <button
+                      title="Open camera in new tab"
+                      className="px-1.5 py-0.5 rounded bg-black/30 text-[10px]"
+                      onClick={() => {
+                        const url = `/output/view-all?focus=${encodeURIComponent(inp.id)}`;
+                        window.open(url, '_blank');
+                      }}
+                    >
+                      🔍
+                    </button>
+                  </div>
+
+                  <div style={{ aspectRatio: '16/9', background: 'black', flexShrink: 0, minHeight: 0 }}>
+                    <video
+                      ref={(el) => { if (el) videoRefs.current.set(inp.id, el); else videoRefs.current.delete(inp.id); }}
+                      autoPlay
+                      playsInline
+                      muted
+                      className="w-full h-full object-cover"
+                    />
+                  </div>
+
+                  <div className="p-1.5 lg:p-2 flex-shrink-0">
+                    <div className="flex items-center justify-between">
+                      <div className="text-[10px] lg:text-xs font-medium" style={{ color: 'var(--foreground)' }}>Camera</div>
+                      <div className="text-[10px] opacity-70" style={{ color: 'var(--foreground)' }}>Live</div>
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
+>>>>>>> 1580b32c351878ad8fd1e212fde7e3fbfd6bcd60
           </div>
         </div>
       </div>
