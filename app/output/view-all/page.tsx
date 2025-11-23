@@ -184,31 +184,6 @@ export default function ViewAll() {
         </div>
       </div>
 
-<<<<<<< HEAD
-        <div className="grid gap-4" style={{ gridTemplateColumns: '1fr 1fr 1fr', gridAutoRows: 'minmax(220px, auto)' }}>
-          {inputs.length === 0 && (
-            <div className="col-span-full text-center opacity-60 text-sm py-12 rounded glass" style={{ color: 'var(--foreground)' }}>No cameras connected</div>
-          )}
-
-          {inputs.map((inp, idx) => {
-            const placement = getGridPlacement(idx, inputs.length);
-            return (
-              <div
-                key={inp.id}
-                className="rounded-lg overflow-hidden glass-card relative shadow-lg"
-                style={{
-                  minHeight: 160,
-                  gridColumn: placement.gridColumn,
-                  gridRow: placement.gridRow,
-                }}
-              >
-                <div className="absolute left-3 top-3 z-20 px-2 py-1 rounded bg-black/40 text-xs font-mono" style={{ color: 'white' }}>{inp.id}</div>
-                <div className="absolute right-3 top-3 z-20 flex gap-2">
-                  <button
-                    title="Open camera in new tab"
-                    className="px-2 py-1 rounded bg-black/30 text-xs"
-                    onClick={() => {
-=======
       <div className="flex-1 overflow-hidden p-4 lg:p-6 pt-0 lg:pt-0">
         <div className="max-w-[1400px] mx-auto h-full">
           <div className="grid gap-2 lg:gap-3 h-full" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gridAutoRows: 'min-content' }}>
@@ -225,7 +200,6 @@ export default function ViewAll() {
                     className="px-1.5 py-0.5 rounded bg-black/30 text-[10px]"
                     onClick={() => {
                       // open a focused view for this camera id (could be extended later)
->>>>>>> e1690c0816441a5f7e3c66bbf4204dc101044f11
                       const url = `/output/view-all?focus=${encodeURIComponent(inp.id)}`;
                       window.open(url, '_blank');
                     }}
@@ -234,11 +208,7 @@ export default function ViewAll() {
                   </button>
                 </div>
 
-<<<<<<< HEAD
-                <div style={{ aspectRatio: '16/9', background: 'black' }}>
-=======
                 <div style={{ aspectRatio: '16/9', background: 'black', flexShrink: 0, minHeight: 0 }}>
->>>>>>> e1690c0816441a5f7e3c66bbf4204dc101044f11
                   <video
                     ref={(el) => { if (el) videoRefs.current.set(inp.id, el); else videoRefs.current.delete(inp.id); }}
                     autoPlay
@@ -248,17 +218,6 @@ export default function ViewAll() {
                   />
                 </div>
 
-<<<<<<< HEAD
-                <div className="p-3">
-                  <div className="flex items-center justify-between">
-                    <div className="text-sm font-medium" style={{ color: 'var(--foreground)' }}>Camera</div>
-                    <div className="text-xs opacity-70" style={{ color: 'var(--foreground)' }}>Live</div>
-                  </div>
-                </div>
-              </div>
-            );
-          })}
-=======
                 <div className="p-1.5 lg:p-2 flex-shrink-0">
                   <div className="flex items-center justify-between">
                     <div className="text-[10px] lg:text-xs font-medium" style={{ color: 'var(--foreground)' }}>Camera</div>
@@ -268,7 +227,6 @@ export default function ViewAll() {
               </div>
             ))}
           </div>
->>>>>>> e1690c0816441a5f7e3c66bbf4204dc101044f11
         </div>
       </div>
     </div>
